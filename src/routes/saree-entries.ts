@@ -1,0 +1,41 @@
+import { Router } from "express";
+import { z } from "zod";
+import { prisma } from "../lib/prisma.js";
+import { isUuid } from "../lib/ids.js";
+import { notFound } from "../lib/errors.js";
+import { getActorId } from "../middleware/auth.js";
+
+const line = z.object({ id: z.string().max(100), siCode: z.string().max(100), refCode: z.string().max(100), brandName: z.string().max(200), itemName: z.string().max(200), qty: z.string().regex(/^[1-9]\d{0,8}$/), image: z.object({ name: z.string().max(255), data: z.string().max(700000).regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/) }).nullable() });
+const schema = z.object({ weaverId: z.uuid(), date: z.iso.date(), lines: z.array(line).min(1).max(20) });
+function serialize(row: { uuid: string; weaverId: string; entryDate: Date; lines: unknown; rowCreatedTime: Date; weaver: { name: string } }) {
+  const lines = row.lines as Array<{ siCode: string; image: unknown }>;
+  const date = row.entryDate.toISOString().slice(0, 10).split("-").reverse().join("-");
+  return { id: row.uuid, weaverId: row.weaverId, weaverName: row.weaver.name, date, siCodes: lines.map((item) => item.siCode).filter(Boolean).join(", ") || "—", lineCount: lines.length, imageCount: lines.filter((item) => item.image).length, createdAt: row.rowCreatedTime.getTime() };
+}
+export const sareeEntriesRouter = Router();
+sareeEntriesRouter.get("/", async (_req, res) => {
+  const entries = await prisma.sareeEntry.findMany({ include: { weaver: { select: { name: true } } }, orderBy: { rowCreatedTime: "desc" }, take: 1000 });
+  res.json({ data: entries.map(serialize) });
+});
+sareeEntriesRouter.get("/:id", async (req, res) => {
+  const id = req.params.id ?? "";
+  if (!isUuid(id)) throw notFound("Saree entry not found.");
+  const entry = await prisma.sareeEntry.findUnique({ where: { uuid: id }, include: { weaver: { select: { name: true } } } });
+  if (!entry) throw notFound("Saree entry not found.");
+  res.json({ data: { ...serialize(entry), lines: entry.lines } });
+});
+sareeEntriesRouter.post("/", async (req, res) => {
+  const input = schema.parse(req.body);
+  const weaver = await prisma.weaver.findFirst({ where: { uuid: input.weaverId, status: "ACTIVE" } });
+  if (!weaver) throw notFound("Active weaver not found.");
+  const actor = getActorId(req);
+  const entry = await prisma.sareeEntry.create({ data: { weaverId: input.weaverId, entryDate: new Date(`${input.date}T00:00:00Z`), lines: input.lines, rowCreatedUserId: actor, rowUpdatedUserId: actor }, include: { weaver: { select: { name: true } } } });
+  res.status(201).json({ data: serialize(entry) });
+});
+sareeEntriesRouter.delete("/:id", async (req, res) => {
+  const id = req.params.id ?? "";
+  if (!isUuid(id)) throw notFound("Saree entry not found.");
+  const result = await prisma.sareeEntry.deleteMany({ where: { uuid: id } });
+  if (!result.count) throw notFound("Saree entry not found.");
+  res.status(204).end();
+});

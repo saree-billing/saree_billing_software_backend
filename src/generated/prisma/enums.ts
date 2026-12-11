@@ -31,3 +31,13 @@ export const TaxMode = {
 } as const
 
 export type TaxMode = (typeof TaxMode)[keyof typeof TaxMode]
+
+
+export const MasterKind = {
+  CUSTOMER: 'CUSTOMER',
+  SUPPLIER: 'SUPPLIER',
+  THIRD_PARTY: 'THIRD_PARTY',
+  FINANCIAL_YEAR: 'FINANCIAL_YEAR'
+} as const
+
+export type MasterKind = (typeof MasterKind)[keyof typeof MasterKind]

@@ -63,6 +63,8 @@ export type WeaverCountAggregateOutputType = {
   displayId: number
   sequenceNumber: number
   name: number
+  details: number
+  advances: number
   status: number
   rowCreatedUserId: number
   rowCreatedTime: number
@@ -109,6 +111,8 @@ export type WeaverCountAggregateInputType = {
   displayId?: true
   sequenceNumber?: true
   name?: true
+  details?: true
+  advances?: true
   status?: true
   rowCreatedUserId?: true
   rowCreatedTime?: true
@@ -208,6 +212,8 @@ export type WeaverGroupByOutputType = {
   displayId: string
   sequenceNumber: number
   name: string
+  details: runtime.JsonValue
+  advances: runtime.JsonValue
   status: $Enums.RecordStatus
   rowCreatedUserId: string | null
   rowCreatedTime: Date
@@ -243,12 +249,15 @@ export type WeaverWhereInput = {
   displayId?: Prisma.StringFilter<"Weaver"> | string
   sequenceNumber?: Prisma.IntFilter<"Weaver"> | number
   name?: Prisma.StringFilter<"Weaver"> | string
+  details?: Prisma.JsonFilter<"Weaver">
+  advances?: Prisma.JsonFilter<"Weaver">
   status?: Prisma.EnumRecordStatusFilter<"Weaver"> | $Enums.RecordStatus
   rowCreatedUserId?: Prisma.UuidNullableFilter<"Weaver"> | string | null
   rowCreatedTime?: Prisma.DateTimeFilter<"Weaver"> | Date | string
   rowUpdatedUserId?: Prisma.UuidNullableFilter<"Weaver"> | string | null
   rowUpdatedTime?: Prisma.DateTimeFilter<"Weaver"> | Date | string
   inventoryItems?: Prisma.InventoryItemListRelationFilter
+  sareeEntries?: Prisma.SareeEntryListRelationFilter
   rowCreatedUser?: Prisma.XOR<Prisma.AdminUserNullableScalarRelationFilter, Prisma.AdminUserWhereInput> | null
   rowUpdatedUser?: Prisma.XOR<Prisma.AdminUserNullableScalarRelationFilter, Prisma.AdminUserWhereInput> | null
 }
@@ -258,12 +267,15 @@ export type WeaverOrderByWithRelationInput = {
   displayId?: Prisma.SortOrder
   sequenceNumber?: Prisma.SortOrder
   name?: Prisma.SortOrder
+  details?: Prisma.SortOrder
+  advances?: Prisma.SortOrder
   status?: Prisma.SortOrder
   rowCreatedUserId?: Prisma.SortOrderInput | Prisma.SortOrder
   rowCreatedTime?: Prisma.SortOrder
   rowUpdatedUserId?: Prisma.SortOrderInput | Prisma.SortOrder
   rowUpdatedTime?: Prisma.SortOrder
   inventoryItems?: Prisma.InventoryItemOrderByRelationAggregateInput
+  sareeEntries?: Prisma.SareeEntryOrderByRelationAggregateInput
   rowCreatedUser?: Prisma.AdminUserOrderByWithRelationInput
   rowUpdatedUser?: Prisma.AdminUserOrderByWithRelationInput
 }
@@ -276,12 +288,15 @@ export type WeaverWhereUniqueInput = Prisma.AtLeast<{
   OR?: Prisma.WeaverWhereInput[]
   NOT?: Prisma.WeaverWhereInput | Prisma.WeaverWhereInput[]
   name?: Prisma.StringFilter<"Weaver"> | string
+  details?: Prisma.JsonFilter<"Weaver">
+  advances?: Prisma.JsonFilter<"Weaver">
   status?: Prisma.EnumRecordStatusFilter<"Weaver"> | $Enums.RecordStatus
   rowCreatedUserId?: Prisma.UuidNullableFilter<"Weaver"> | string | null
   rowCreatedTime?: Prisma.DateTimeFilter<"Weaver"> | Date | string
   rowUpdatedUserId?: Prisma.UuidNullableFilter<"Weaver"> | string | null
   rowUpdatedTime?: Prisma.DateTimeFilter<"Weaver"> | Date | string
   inventoryItems?: Prisma.InventoryItemListRelationFilter
+  sareeEntries?: Prisma.SareeEntryListRelationFilter
   rowCreatedUser?: Prisma.XOR<Prisma.AdminUserNullableScalarRelationFilter, Prisma.AdminUserWhereInput> | null
   rowUpdatedUser?: Prisma.XOR<Prisma.AdminUserNullableScalarRelationFilter, Prisma.AdminUserWhereInput> | null
 }, "uuid" | "displayId" | "sequenceNumber">
@@ -291,6 +306,8 @@ export type WeaverOrderByWithAggregationInput = {
   displayId?: Prisma.SortOrder
   sequenceNumber?: Prisma.SortOrder
   name?: Prisma.SortOrder
+  details?: Prisma.SortOrder
+  advances?: Prisma.SortOrder
   status?: Prisma.SortOrder
   rowCreatedUserId?: Prisma.SortOrderInput | Prisma.SortOrder
   rowCreatedTime?: Prisma.SortOrder
@@ -311,6 +328,8 @@ export type WeaverScalarWhereWithAggregatesInput = {
   displayId?: Prisma.StringWithAggregatesFilter<"Weaver"> | string
   sequenceNumber?: Prisma.IntWithAggregatesFilter<"Weaver"> | number
   name?: Prisma.StringWithAggregatesFilter<"Weaver"> | string
+  details?: Prisma.JsonWithAggregatesFilter<"Weaver">
+  advances?: Prisma.JsonWithAggregatesFilter<"Weaver">
   status?: Prisma.EnumRecordStatusWithAggregatesFilter<"Weaver"> | $Enums.RecordStatus
   rowCreatedUserId?: Prisma.UuidNullableWithAggregatesFilter<"Weaver"> | string | null
   rowCreatedTime?: Prisma.DateTimeWithAggregatesFilter<"Weaver"> | Date | string
@@ -323,10 +342,13 @@ export type WeaverCreateInput = {
   displayId: string
   sequenceNumber: number
   name: string
+  details?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  advances?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   status?: $Enums.RecordStatus
   rowCreatedTime?: Date | string
   rowUpdatedTime?: Date | string
   inventoryItems?: Prisma.InventoryItemCreateNestedManyWithoutWeaverInput
+  sareeEntries?: Prisma.SareeEntryCreateNestedManyWithoutWeaverInput
   rowCreatedUser?: Prisma.AdminUserCreateNestedOneWithoutWeaversCreatedInput
   rowUpdatedUser?: Prisma.AdminUserCreateNestedOneWithoutWeaversUpdatedInput
 }
@@ -336,12 +358,15 @@ export type WeaverUncheckedCreateInput = {
   displayId: string
   sequenceNumber: number
   name: string
+  details?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  advances?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   status?: $Enums.RecordStatus
   rowCreatedUserId?: string | null
   rowCreatedTime?: Date | string
   rowUpdatedUserId?: string | null
   rowUpdatedTime?: Date | string
   inventoryItems?: Prisma.InventoryItemUncheckedCreateNestedManyWithoutWeaverInput
+  sareeEntries?: Prisma.SareeEntryUncheckedCreateNestedManyWithoutWeaverInput
 }
 
 export type WeaverUpdateInput = {
@@ -349,10 +374,13 @@ export type WeaverUpdateInput = {
   displayId?: Prisma.StringFieldUpdateOperationsInput | string
   sequenceNumber?: Prisma.IntFieldUpdateOperationsInput | number
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  details?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  advances?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   status?: Prisma.EnumRecordStatusFieldUpdateOperationsInput | $Enums.RecordStatus
   rowCreatedTime?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   rowUpdatedTime?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   inventoryItems?: Prisma.InventoryItemUpdateManyWithoutWeaverNestedInput
+  sareeEntries?: Prisma.SareeEntryUpdateManyWithoutWeaverNestedInput
   rowCreatedUser?: Prisma.AdminUserUpdateOneWithoutWeaversCreatedNestedInput
   rowUpdatedUser?: Prisma.AdminUserUpdateOneWithoutWeaversUpdatedNestedInput
 }
@@ -362,12 +390,15 @@ export type WeaverUncheckedUpdateInput = {
   displayId?: Prisma.StringFieldUpdateOperationsInput | string
   sequenceNumber?: Prisma.IntFieldUpdateOperationsInput | number
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  details?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  advances?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   status?: Prisma.EnumRecordStatusFieldUpdateOperationsInput | $Enums.RecordStatus
   rowCreatedUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rowCreatedTime?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   rowUpdatedUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rowUpdatedTime?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   inventoryItems?: Prisma.InventoryItemUncheckedUpdateManyWithoutWeaverNestedInput
+  sareeEntries?: Prisma.SareeEntryUncheckedUpdateManyWithoutWeaverNestedInput
 }
 
 export type WeaverCreateManyInput = {
@@ -375,6 +406,8 @@ export type WeaverCreateManyInput = {
   displayId: string
   sequenceNumber: number
   name: string
+  details?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  advances?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   status?: $Enums.RecordStatus
   rowCreatedUserId?: string | null
   rowCreatedTime?: Date | string
@@ -387,6 +420,8 @@ export type WeaverUpdateManyMutationInput = {
   displayId?: Prisma.StringFieldUpdateOperationsInput | string
   sequenceNumber?: Prisma.IntFieldUpdateOperationsInput | number
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  details?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  advances?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   status?: Prisma.EnumRecordStatusFieldUpdateOperationsInput | $Enums.RecordStatus
   rowCreatedTime?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   rowUpdatedTime?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -397,11 +432,18 @@ export type WeaverUncheckedUpdateManyInput = {
   displayId?: Prisma.StringFieldUpdateOperationsInput | string
   sequenceNumber?: Prisma.IntFieldUpdateOperationsInput | number
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  details?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  advances?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   status?: Prisma.EnumRecordStatusFieldUpdateOperationsInput | $Enums.RecordStatus
   rowCreatedUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rowCreatedTime?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   rowUpdatedUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rowUpdatedTime?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+}
+
+export type WeaverScalarRelationFilter = {
+  is?: Prisma.WeaverWhereInput
+  isNot?: Prisma.WeaverWhereInput
 }
 
 export type WeaverListRelationFilter = {
@@ -419,6 +461,8 @@ export type WeaverCountOrderByAggregateInput = {
   displayId?: Prisma.SortOrder
   sequenceNumber?: Prisma.SortOrder
   name?: Prisma.SortOrder
+  details?: Prisma.SortOrder
+  advances?: Prisma.SortOrder
   status?: Prisma.SortOrder
   rowCreatedUserId?: Prisma.SortOrder
   rowCreatedTime?: Prisma.SortOrder
@@ -458,9 +502,18 @@ export type WeaverSumOrderByAggregateInput = {
   sequenceNumber?: Prisma.SortOrder
 }
 
-export type WeaverScalarRelationFilter = {
-  is?: Prisma.WeaverWhereInput
-  isNot?: Prisma.WeaverWhereInput
+export type WeaverCreateNestedOneWithoutSareeEntriesInput = {
+  create?: Prisma.XOR<Prisma.WeaverCreateWithoutSareeEntriesInput, Prisma.WeaverUncheckedCreateWithoutSareeEntriesInput>
+  connectOrCreate?: Prisma.WeaverCreateOrConnectWithoutSareeEntriesInput
+  connect?: Prisma.WeaverWhereUniqueInput
+}
+
+export type WeaverUpdateOneRequiredWithoutSareeEntriesNestedInput = {
+  create?: Prisma.XOR<Prisma.WeaverCreateWithoutSareeEntriesInput, Prisma.WeaverUncheckedCreateWithoutSareeEntriesInput>
+  connectOrCreate?: Prisma.WeaverCreateOrConnectWithoutSareeEntriesInput
+  upsert?: Prisma.WeaverUpsertWithoutSareeEntriesInput
+  connect?: Prisma.WeaverWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.WeaverUpdateToOneWithWhereWithoutSareeEntriesInput, Prisma.WeaverUpdateWithoutSareeEntriesInput>, Prisma.WeaverUncheckedUpdateWithoutSareeEntriesInput>
 }
 
 export type WeaverCreateNestedManyWithoutRowCreatedUserInput = {
@@ -573,15 +626,94 @@ export type WeaverUpdateOneRequiredWithoutInventoryItemsNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.WeaverUpdateToOneWithWhereWithoutInventoryItemsInput, Prisma.WeaverUpdateWithoutInventoryItemsInput>, Prisma.WeaverUncheckedUpdateWithoutInventoryItemsInput>
 }
 
+export type WeaverCreateWithoutSareeEntriesInput = {
+  uuid?: string
+  displayId: string
+  sequenceNumber: number
+  name: string
+  details?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  advances?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  status?: $Enums.RecordStatus
+  rowCreatedTime?: Date | string
+  rowUpdatedTime?: Date | string
+  inventoryItems?: Prisma.InventoryItemCreateNestedManyWithoutWeaverInput
+  rowCreatedUser?: Prisma.AdminUserCreateNestedOneWithoutWeaversCreatedInput
+  rowUpdatedUser?: Prisma.AdminUserCreateNestedOneWithoutWeaversUpdatedInput
+}
+
+export type WeaverUncheckedCreateWithoutSareeEntriesInput = {
+  uuid?: string
+  displayId: string
+  sequenceNumber: number
+  name: string
+  details?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  advances?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  status?: $Enums.RecordStatus
+  rowCreatedUserId?: string | null
+  rowCreatedTime?: Date | string
+  rowUpdatedUserId?: string | null
+  rowUpdatedTime?: Date | string
+  inventoryItems?: Prisma.InventoryItemUncheckedCreateNestedManyWithoutWeaverInput
+}
+
+export type WeaverCreateOrConnectWithoutSareeEntriesInput = {
+  where: Prisma.WeaverWhereUniqueInput
+  create: Prisma.XOR<Prisma.WeaverCreateWithoutSareeEntriesInput, Prisma.WeaverUncheckedCreateWithoutSareeEntriesInput>
+}
+
+export type WeaverUpsertWithoutSareeEntriesInput = {
+  update: Prisma.XOR<Prisma.WeaverUpdateWithoutSareeEntriesInput, Prisma.WeaverUncheckedUpdateWithoutSareeEntriesInput>
+  create: Prisma.XOR<Prisma.WeaverCreateWithoutSareeEntriesInput, Prisma.WeaverUncheckedCreateWithoutSareeEntriesInput>
+  where?: Prisma.WeaverWhereInput
+}
+
+export type WeaverUpdateToOneWithWhereWithoutSareeEntriesInput = {
+  where?: Prisma.WeaverWhereInput
+  data: Prisma.XOR<Prisma.WeaverUpdateWithoutSareeEntriesInput, Prisma.WeaverUncheckedUpdateWithoutSareeEntriesInput>
+}
+
+export type WeaverUpdateWithoutSareeEntriesInput = {
+  uuid?: Prisma.StringFieldUpdateOperationsInput | string
+  displayId?: Prisma.StringFieldUpdateOperationsInput | string
+  sequenceNumber?: Prisma.IntFieldUpdateOperationsInput | number
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  details?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  advances?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  status?: Prisma.EnumRecordStatusFieldUpdateOperationsInput | $Enums.RecordStatus
+  rowCreatedTime?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  rowUpdatedTime?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  inventoryItems?: Prisma.InventoryItemUpdateManyWithoutWeaverNestedInput
+  rowCreatedUser?: Prisma.AdminUserUpdateOneWithoutWeaversCreatedNestedInput
+  rowUpdatedUser?: Prisma.AdminUserUpdateOneWithoutWeaversUpdatedNestedInput
+}
+
+export type WeaverUncheckedUpdateWithoutSareeEntriesInput = {
+  uuid?: Prisma.StringFieldUpdateOperationsInput | string
+  displayId?: Prisma.StringFieldUpdateOperationsInput | string
+  sequenceNumber?: Prisma.IntFieldUpdateOperationsInput | number
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  details?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  advances?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  status?: Prisma.EnumRecordStatusFieldUpdateOperationsInput | $Enums.RecordStatus
+  rowCreatedUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  rowCreatedTime?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  rowUpdatedUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  rowUpdatedTime?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  inventoryItems?: Prisma.InventoryItemUncheckedUpdateManyWithoutWeaverNestedInput
+}
+
 export type WeaverCreateWithoutRowCreatedUserInput = {
   uuid?: string
   displayId: string
   sequenceNumber: number
   name: string
+  details?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  advances?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   status?: $Enums.RecordStatus
   rowCreatedTime?: Date | string
   rowUpdatedTime?: Date | string
   inventoryItems?: Prisma.InventoryItemCreateNestedManyWithoutWeaverInput
+  sareeEntries?: Prisma.SareeEntryCreateNestedManyWithoutWeaverInput
   rowUpdatedUser?: Prisma.AdminUserCreateNestedOneWithoutWeaversUpdatedInput
 }
 
@@ -590,11 +722,14 @@ export type WeaverUncheckedCreateWithoutRowCreatedUserInput = {
   displayId: string
   sequenceNumber: number
   name: string
+  details?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  advances?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   status?: $Enums.RecordStatus
   rowCreatedTime?: Date | string
   rowUpdatedUserId?: string | null
   rowUpdatedTime?: Date | string
   inventoryItems?: Prisma.InventoryItemUncheckedCreateNestedManyWithoutWeaverInput
+  sareeEntries?: Prisma.SareeEntryUncheckedCreateNestedManyWithoutWeaverInput
 }
 
 export type WeaverCreateOrConnectWithoutRowCreatedUserInput = {
@@ -612,10 +747,13 @@ export type WeaverCreateWithoutRowUpdatedUserInput = {
   displayId: string
   sequenceNumber: number
   name: string
+  details?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  advances?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   status?: $Enums.RecordStatus
   rowCreatedTime?: Date | string
   rowUpdatedTime?: Date | string
   inventoryItems?: Prisma.InventoryItemCreateNestedManyWithoutWeaverInput
+  sareeEntries?: Prisma.SareeEntryCreateNestedManyWithoutWeaverInput
   rowCreatedUser?: Prisma.AdminUserCreateNestedOneWithoutWeaversCreatedInput
 }
 
@@ -624,11 +762,14 @@ export type WeaverUncheckedCreateWithoutRowUpdatedUserInput = {
   displayId: string
   sequenceNumber: number
   name: string
+  details?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  advances?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   status?: $Enums.RecordStatus
   rowCreatedUserId?: string | null
   rowCreatedTime?: Date | string
   rowUpdatedTime?: Date | string
   inventoryItems?: Prisma.InventoryItemUncheckedCreateNestedManyWithoutWeaverInput
+  sareeEntries?: Prisma.SareeEntryUncheckedCreateNestedManyWithoutWeaverInput
 }
 
 export type WeaverCreateOrConnectWithoutRowUpdatedUserInput = {
@@ -665,6 +806,8 @@ export type WeaverScalarWhereInput = {
   displayId?: Prisma.StringFilter<"Weaver"> | string
   sequenceNumber?: Prisma.IntFilter<"Weaver"> | number
   name?: Prisma.StringFilter<"Weaver"> | string
+  details?: Prisma.JsonFilter<"Weaver">
+  advances?: Prisma.JsonFilter<"Weaver">
   status?: Prisma.EnumRecordStatusFilter<"Weaver"> | $Enums.RecordStatus
   rowCreatedUserId?: Prisma.UuidNullableFilter<"Weaver"> | string | null
   rowCreatedTime?: Prisma.DateTimeFilter<"Weaver"> | Date | string
@@ -693,9 +836,12 @@ export type WeaverCreateWithoutInventoryItemsInput = {
   displayId: string
   sequenceNumber: number
   name: string
+  details?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  advances?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   status?: $Enums.RecordStatus
   rowCreatedTime?: Date | string
   rowUpdatedTime?: Date | string
+  sareeEntries?: Prisma.SareeEntryCreateNestedManyWithoutWeaverInput
   rowCreatedUser?: Prisma.AdminUserCreateNestedOneWithoutWeaversCreatedInput
   rowUpdatedUser?: Prisma.AdminUserCreateNestedOneWithoutWeaversUpdatedInput
 }
@@ -705,11 +851,14 @@ export type WeaverUncheckedCreateWithoutInventoryItemsInput = {
   displayId: string
   sequenceNumber: number
   name: string
+  details?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  advances?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   status?: $Enums.RecordStatus
   rowCreatedUserId?: string | null
   rowCreatedTime?: Date | string
   rowUpdatedUserId?: string | null
   rowUpdatedTime?: Date | string
+  sareeEntries?: Prisma.SareeEntryUncheckedCreateNestedManyWithoutWeaverInput
 }
 
 export type WeaverCreateOrConnectWithoutInventoryItemsInput = {
@@ -733,9 +882,12 @@ export type WeaverUpdateWithoutInventoryItemsInput = {
   displayId?: Prisma.StringFieldUpdateOperationsInput | string
   sequenceNumber?: Prisma.IntFieldUpdateOperationsInput | number
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  details?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  advances?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   status?: Prisma.EnumRecordStatusFieldUpdateOperationsInput | $Enums.RecordStatus
   rowCreatedTime?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   rowUpdatedTime?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  sareeEntries?: Prisma.SareeEntryUpdateManyWithoutWeaverNestedInput
   rowCreatedUser?: Prisma.AdminUserUpdateOneWithoutWeaversCreatedNestedInput
   rowUpdatedUser?: Prisma.AdminUserUpdateOneWithoutWeaversUpdatedNestedInput
 }
@@ -745,11 +897,14 @@ export type WeaverUncheckedUpdateWithoutInventoryItemsInput = {
   displayId?: Prisma.StringFieldUpdateOperationsInput | string
   sequenceNumber?: Prisma.IntFieldUpdateOperationsInput | number
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  details?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  advances?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   status?: Prisma.EnumRecordStatusFieldUpdateOperationsInput | $Enums.RecordStatus
   rowCreatedUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rowCreatedTime?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   rowUpdatedUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rowUpdatedTime?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  sareeEntries?: Prisma.SareeEntryUncheckedUpdateManyWithoutWeaverNestedInput
 }
 
 export type WeaverCreateManyRowCreatedUserInput = {
@@ -757,6 +912,8 @@ export type WeaverCreateManyRowCreatedUserInput = {
   displayId: string
   sequenceNumber: number
   name: string
+  details?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  advances?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   status?: $Enums.RecordStatus
   rowCreatedTime?: Date | string
   rowUpdatedUserId?: string | null
@@ -768,6 +925,8 @@ export type WeaverCreateManyRowUpdatedUserInput = {
   displayId: string
   sequenceNumber: number
   name: string
+  details?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  advances?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   status?: $Enums.RecordStatus
   rowCreatedUserId?: string | null
   rowCreatedTime?: Date | string
@@ -779,10 +938,13 @@ export type WeaverUpdateWithoutRowCreatedUserInput = {
   displayId?: Prisma.StringFieldUpdateOperationsInput | string
   sequenceNumber?: Prisma.IntFieldUpdateOperationsInput | number
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  details?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  advances?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   status?: Prisma.EnumRecordStatusFieldUpdateOperationsInput | $Enums.RecordStatus
   rowCreatedTime?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   rowUpdatedTime?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   inventoryItems?: Prisma.InventoryItemUpdateManyWithoutWeaverNestedInput
+  sareeEntries?: Prisma.SareeEntryUpdateManyWithoutWeaverNestedInput
   rowUpdatedUser?: Prisma.AdminUserUpdateOneWithoutWeaversUpdatedNestedInput
 }
 
@@ -791,11 +953,14 @@ export type WeaverUncheckedUpdateWithoutRowCreatedUserInput = {
   displayId?: Prisma.StringFieldUpdateOperationsInput | string
   sequenceNumber?: Prisma.IntFieldUpdateOperationsInput | number
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  details?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  advances?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   status?: Prisma.EnumRecordStatusFieldUpdateOperationsInput | $Enums.RecordStatus
   rowCreatedTime?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   rowUpdatedUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rowUpdatedTime?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   inventoryItems?: Prisma.InventoryItemUncheckedUpdateManyWithoutWeaverNestedInput
+  sareeEntries?: Prisma.SareeEntryUncheckedUpdateManyWithoutWeaverNestedInput
 }
 
 export type WeaverUncheckedUpdateManyWithoutRowCreatedUserInput = {
@@ -803,6 +968,8 @@ export type WeaverUncheckedUpdateManyWithoutRowCreatedUserInput = {
   displayId?: Prisma.StringFieldUpdateOperationsInput | string
   sequenceNumber?: Prisma.IntFieldUpdateOperationsInput | number
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  details?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  advances?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   status?: Prisma.EnumRecordStatusFieldUpdateOperationsInput | $Enums.RecordStatus
   rowCreatedTime?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   rowUpdatedUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -814,10 +981,13 @@ export type WeaverUpdateWithoutRowUpdatedUserInput = {
   displayId?: Prisma.StringFieldUpdateOperationsInput | string
   sequenceNumber?: Prisma.IntFieldUpdateOperationsInput | number
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  details?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  advances?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   status?: Prisma.EnumRecordStatusFieldUpdateOperationsInput | $Enums.RecordStatus
   rowCreatedTime?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   rowUpdatedTime?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   inventoryItems?: Prisma.InventoryItemUpdateManyWithoutWeaverNestedInput
+  sareeEntries?: Prisma.SareeEntryUpdateManyWithoutWeaverNestedInput
   rowCreatedUser?: Prisma.AdminUserUpdateOneWithoutWeaversCreatedNestedInput
 }
 
@@ -826,11 +996,14 @@ export type WeaverUncheckedUpdateWithoutRowUpdatedUserInput = {
   displayId?: Prisma.StringFieldUpdateOperationsInput | string
   sequenceNumber?: Prisma.IntFieldUpdateOperationsInput | number
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  details?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  advances?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   status?: Prisma.EnumRecordStatusFieldUpdateOperationsInput | $Enums.RecordStatus
   rowCreatedUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rowCreatedTime?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   rowUpdatedTime?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   inventoryItems?: Prisma.InventoryItemUncheckedUpdateManyWithoutWeaverNestedInput
+  sareeEntries?: Prisma.SareeEntryUncheckedUpdateManyWithoutWeaverNestedInput
 }
 
 export type WeaverUncheckedUpdateManyWithoutRowUpdatedUserInput = {
@@ -838,6 +1011,8 @@ export type WeaverUncheckedUpdateManyWithoutRowUpdatedUserInput = {
   displayId?: Prisma.StringFieldUpdateOperationsInput | string
   sequenceNumber?: Prisma.IntFieldUpdateOperationsInput | number
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  details?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  advances?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   status?: Prisma.EnumRecordStatusFieldUpdateOperationsInput | $Enums.RecordStatus
   rowCreatedUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rowCreatedTime?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -851,10 +1026,12 @@ export type WeaverUncheckedUpdateManyWithoutRowUpdatedUserInput = {
 
 export type WeaverCountOutputType = {
   inventoryItems: number
+  sareeEntries: number
 }
 
 export type WeaverCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   inventoryItems?: boolean | WeaverCountOutputTypeCountInventoryItemsArgs
+  sareeEntries?: boolean | WeaverCountOutputTypeCountSareeEntriesArgs
 }
 
 /**
@@ -874,18 +1051,28 @@ export type WeaverCountOutputTypeCountInventoryItemsArgs<ExtArgs extends runtime
   where?: Prisma.InventoryItemWhereInput
 }
 
+/**
+ * WeaverCountOutputType without action
+ */
+export type WeaverCountOutputTypeCountSareeEntriesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.SareeEntryWhereInput
+}
+
 
 export type WeaverSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   uuid?: boolean
   displayId?: boolean
   sequenceNumber?: boolean
   name?: boolean
+  details?: boolean
+  advances?: boolean
   status?: boolean
   rowCreatedUserId?: boolean
   rowCreatedTime?: boolean
   rowUpdatedUserId?: boolean
   rowUpdatedTime?: boolean
   inventoryItems?: boolean | Prisma.Weaver$inventoryItemsArgs<ExtArgs>
+  sareeEntries?: boolean | Prisma.Weaver$sareeEntriesArgs<ExtArgs>
   rowCreatedUser?: boolean | Prisma.Weaver$rowCreatedUserArgs<ExtArgs>
   rowUpdatedUser?: boolean | Prisma.Weaver$rowUpdatedUserArgs<ExtArgs>
   _count?: boolean | Prisma.WeaverCountOutputTypeDefaultArgs<ExtArgs>
@@ -896,6 +1083,8 @@ export type WeaverSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extens
   displayId?: boolean
   sequenceNumber?: boolean
   name?: boolean
+  details?: boolean
+  advances?: boolean
   status?: boolean
   rowCreatedUserId?: boolean
   rowCreatedTime?: boolean
@@ -910,6 +1099,8 @@ export type WeaverSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extens
   displayId?: boolean
   sequenceNumber?: boolean
   name?: boolean
+  details?: boolean
+  advances?: boolean
   status?: boolean
   rowCreatedUserId?: boolean
   rowCreatedTime?: boolean
@@ -924,6 +1115,8 @@ export type WeaverSelectScalar = {
   displayId?: boolean
   sequenceNumber?: boolean
   name?: boolean
+  details?: boolean
+  advances?: boolean
   status?: boolean
   rowCreatedUserId?: boolean
   rowCreatedTime?: boolean
@@ -931,9 +1124,10 @@ export type WeaverSelectScalar = {
   rowUpdatedTime?: boolean
 }
 
-export type WeaverOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"uuid" | "displayId" | "sequenceNumber" | "name" | "status" | "rowCreatedUserId" | "rowCreatedTime" | "rowUpdatedUserId" | "rowUpdatedTime", ExtArgs["result"]["weaver"]>
+export type WeaverOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"uuid" | "displayId" | "sequenceNumber" | "name" | "details" | "advances" | "status" | "rowCreatedUserId" | "rowCreatedTime" | "rowUpdatedUserId" | "rowUpdatedTime", ExtArgs["result"]["weaver"]>
 export type WeaverInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   inventoryItems?: boolean | Prisma.Weaver$inventoryItemsArgs<ExtArgs>
+  sareeEntries?: boolean | Prisma.Weaver$sareeEntriesArgs<ExtArgs>
   rowCreatedUser?: boolean | Prisma.Weaver$rowCreatedUserArgs<ExtArgs>
   rowUpdatedUser?: boolean | Prisma.Weaver$rowUpdatedUserArgs<ExtArgs>
   _count?: boolean | Prisma.WeaverCountOutputTypeDefaultArgs<ExtArgs>
@@ -951,6 +1145,7 @@ export type $WeaverPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs
   name: "Weaver"
   objects: {
     inventoryItems: Prisma.$InventoryItemPayload<ExtArgs>[]
+    sareeEntries: Prisma.$SareeEntryPayload<ExtArgs>[]
     rowCreatedUser: Prisma.$AdminUserPayload<ExtArgs> | null
     rowUpdatedUser: Prisma.$AdminUserPayload<ExtArgs> | null
   }
@@ -959,6 +1154,8 @@ export type $WeaverPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs
     displayId: string
     sequenceNumber: number
     name: string
+    details: runtime.JsonValue
+    advances: runtime.JsonValue
     status: $Enums.RecordStatus
     rowCreatedUserId: string | null
     rowCreatedTime: Date
@@ -1359,6 +1556,7 @@ readonly fields: WeaverFieldRefs;
 export interface Prisma__WeaverClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
   inventoryItems<T extends Prisma.Weaver$inventoryItemsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Weaver$inventoryItemsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$InventoryItemPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  sareeEntries<T extends Prisma.Weaver$sareeEntriesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Weaver$sareeEntriesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$SareeEntryPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   rowCreatedUser<T extends Prisma.Weaver$rowCreatedUserArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Weaver$rowCreatedUserArgs<ExtArgs>>): Prisma.Prisma__AdminUserClient<runtime.Types.Result.GetResult<Prisma.$AdminUserPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   rowUpdatedUser<T extends Prisma.Weaver$rowUpdatedUserArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Weaver$rowUpdatedUserArgs<ExtArgs>>): Prisma.Prisma__AdminUserClient<runtime.Types.Result.GetResult<Prisma.$AdminUserPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   /**
@@ -1394,6 +1592,8 @@ export interface WeaverFieldRefs {
   readonly displayId: Prisma.FieldRef<"Weaver", 'String'>
   readonly sequenceNumber: Prisma.FieldRef<"Weaver", 'Int'>
   readonly name: Prisma.FieldRef<"Weaver", 'String'>
+  readonly details: Prisma.FieldRef<"Weaver", 'Json'>
+  readonly advances: Prisma.FieldRef<"Weaver", 'Json'>
   readonly status: Prisma.FieldRef<"Weaver", 'RecordStatus'>
   readonly rowCreatedUserId: Prisma.FieldRef<"Weaver", 'String'>
   readonly rowCreatedTime: Prisma.FieldRef<"Weaver", 'DateTime'>
@@ -1821,6 +2021,30 @@ export type Weaver$inventoryItemsArgs<ExtArgs extends runtime.Types.Extensions.I
   take?: number
   skip?: number
   distinct?: Prisma.InventoryItemScalarFieldEnum | Prisma.InventoryItemScalarFieldEnum[]
+}
+
+/**
+ * Weaver.sareeEntries
+ */
+export type Weaver$sareeEntriesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the SareeEntry
+   */
+  select?: Prisma.SareeEntrySelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the SareeEntry
+   */
+  omit?: Prisma.SareeEntryOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.SareeEntryInclude<ExtArgs> | null
+  where?: Prisma.SareeEntryWhereInput
+  orderBy?: Prisma.SareeEntryOrderByWithRelationInput | Prisma.SareeEntryOrderByWithRelationInput[]
+  cursor?: Prisma.SareeEntryWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.SareeEntryScalarFieldEnum | Prisma.SareeEntryScalarFieldEnum[]
 }
 
 /**

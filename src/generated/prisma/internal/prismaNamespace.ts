@@ -397,6 +397,8 @@ type FieldRefInputType<Model, FieldType> = Model extends never ? never : FieldRe
 
 
 export const ModelName = {
+  MasterRecord: 'MasterRecord',
+  SareeEntry: 'SareeEntry',
   AdminUser: 'AdminUser',
   Weaver: 'Weaver',
   InventoryItem: 'InventoryItem',
@@ -420,10 +422,158 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "adminUser" | "weaver" | "inventoryItem" | "billingAccount" | "bill" | "billItem" | "businessProfile" | "sequenceCounter"
+    modelProps: "masterRecord" | "sareeEntry" | "adminUser" | "weaver" | "inventoryItem" | "billingAccount" | "bill" | "billItem" | "businessProfile" | "sequenceCounter"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
+    MasterRecord: {
+      payload: Prisma.$MasterRecordPayload<ExtArgs>
+      fields: Prisma.MasterRecordFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.MasterRecordFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MasterRecordPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.MasterRecordFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MasterRecordPayload>
+        }
+        findFirst: {
+          args: Prisma.MasterRecordFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MasterRecordPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.MasterRecordFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MasterRecordPayload>
+        }
+        findMany: {
+          args: Prisma.MasterRecordFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MasterRecordPayload>[]
+        }
+        create: {
+          args: Prisma.MasterRecordCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MasterRecordPayload>
+        }
+        createMany: {
+          args: Prisma.MasterRecordCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.MasterRecordCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MasterRecordPayload>[]
+        }
+        delete: {
+          args: Prisma.MasterRecordDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MasterRecordPayload>
+        }
+        update: {
+          args: Prisma.MasterRecordUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MasterRecordPayload>
+        }
+        deleteMany: {
+          args: Prisma.MasterRecordDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.MasterRecordUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.MasterRecordUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MasterRecordPayload>[]
+        }
+        upsert: {
+          args: Prisma.MasterRecordUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MasterRecordPayload>
+        }
+        aggregate: {
+          args: Prisma.MasterRecordAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateMasterRecord>
+        }
+        groupBy: {
+          args: Prisma.MasterRecordGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.MasterRecordGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.MasterRecordCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.MasterRecordCountAggregateOutputType> | number
+        }
+      }
+    }
+    SareeEntry: {
+      payload: Prisma.$SareeEntryPayload<ExtArgs>
+      fields: Prisma.SareeEntryFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.SareeEntryFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SareeEntryPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.SareeEntryFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SareeEntryPayload>
+        }
+        findFirst: {
+          args: Prisma.SareeEntryFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SareeEntryPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.SareeEntryFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SareeEntryPayload>
+        }
+        findMany: {
+          args: Prisma.SareeEntryFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SareeEntryPayload>[]
+        }
+        create: {
+          args: Prisma.SareeEntryCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SareeEntryPayload>
+        }
+        createMany: {
+          args: Prisma.SareeEntryCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.SareeEntryCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SareeEntryPayload>[]
+        }
+        delete: {
+          args: Prisma.SareeEntryDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SareeEntryPayload>
+        }
+        update: {
+          args: Prisma.SareeEntryUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SareeEntryPayload>
+        }
+        deleteMany: {
+          args: Prisma.SareeEntryDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.SareeEntryUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.SareeEntryUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SareeEntryPayload>[]
+        }
+        upsert: {
+          args: Prisma.SareeEntryUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SareeEntryPayload>
+        }
+        aggregate: {
+          args: Prisma.SareeEntryAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateSareeEntry>
+        }
+        groupBy: {
+          args: Prisma.SareeEntryGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.SareeEntryGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.SareeEntryCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.SareeEntryCountAggregateOutputType> | number
+        }
+      }
+    }
     AdminUser: {
       payload: Prisma.$AdminUserPayload<ExtArgs>
       fields: Prisma.AdminUserFieldRefs
@@ -1055,6 +1205,34 @@ export const TransactionIsolationLevel = runtime.makeStrictEnum({
 export type TransactionIsolationLevel = (typeof TransactionIsolationLevel)[keyof typeof TransactionIsolationLevel]
 
 
+export const MasterRecordScalarFieldEnum = {
+  uuid: 'uuid',
+  kind: 'kind',
+  values: 'values',
+  advances: 'advances',
+  rowCreatedUserId: 'rowCreatedUserId',
+  rowCreatedTime: 'rowCreatedTime',
+  rowUpdatedUserId: 'rowUpdatedUserId',
+  rowUpdatedTime: 'rowUpdatedTime'
+} as const
+
+export type MasterRecordScalarFieldEnum = (typeof MasterRecordScalarFieldEnum)[keyof typeof MasterRecordScalarFieldEnum]
+
+
+export const SareeEntryScalarFieldEnum = {
+  uuid: 'uuid',
+  weaverId: 'weaverId',
+  entryDate: 'entryDate',
+  lines: 'lines',
+  rowCreatedUserId: 'rowCreatedUserId',
+  rowCreatedTime: 'rowCreatedTime',
+  rowUpdatedUserId: 'rowUpdatedUserId',
+  rowUpdatedTime: 'rowUpdatedTime'
+} as const
+
+export type SareeEntryScalarFieldEnum = (typeof SareeEntryScalarFieldEnum)[keyof typeof SareeEntryScalarFieldEnum]
+
+
 export const AdminUserScalarFieldEnum = {
   uuid: 'uuid',
   username: 'username',
@@ -1075,6 +1253,8 @@ export const WeaverScalarFieldEnum = {
   displayId: 'displayId',
   sequenceNumber: 'sequenceNumber',
   name: 'name',
+  details: 'details',
+  advances: 'advances',
   status: 'status',
   rowCreatedUserId: 'rowCreatedUserId',
   rowCreatedTime: 'rowCreatedTime',
@@ -1228,12 +1408,28 @@ export const SortOrder = {
 export type SortOrder = (typeof SortOrder)[keyof typeof SortOrder]
 
 
+export const JsonNullValueInput = {
+  JsonNull: JsonNull
+} as const
+
+export type JsonNullValueInput = (typeof JsonNullValueInput)[keyof typeof JsonNullValueInput]
+
+
 export const QueryMode = {
   default: 'default',
   insensitive: 'insensitive'
 } as const
 
 export type QueryMode = (typeof QueryMode)[keyof typeof QueryMode]
+
+
+export const JsonNullValueFilter = {
+  DbNull: DbNull,
+  JsonNull: JsonNull,
+  AnyNull: AnyNull
+} as const
+
+export type JsonNullValueFilter = (typeof JsonNullValueFilter)[keyof typeof JsonNullValueFilter]
 
 
 export const NullsOrder = {
@@ -1265,9 +1461,30 @@ export type ListStringFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaMod
 
 
 /**
- * Reference to a field of type 'Boolean'
+ * Reference to a field of type 'MasterKind'
  */
-export type BooleanFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Boolean'>
+export type EnumMasterKindFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'MasterKind'>
+    
+
+
+/**
+ * Reference to a field of type 'MasterKind[]'
+ */
+export type ListEnumMasterKindFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'MasterKind[]'>
+    
+
+
+/**
+ * Reference to a field of type 'Json'
+ */
+export type JsonFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Json'>
+    
+
+
+/**
+ * Reference to a field of type 'QueryMode'
+ */
+export type EnumQueryModeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'QueryMode'>
     
 
 
@@ -1282,6 +1499,13 @@ export type DateTimeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel
  * Reference to a field of type 'DateTime[]'
  */
 export type ListDateTimeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'DateTime[]'>
+    
+
+
+/**
+ * Reference to a field of type 'Boolean'
+ */
+export type BooleanFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Boolean'>
     
 
 
@@ -1533,6 +1757,8 @@ export interface PrismaClientOptionsWithAdapter extends PrismaClientBaseOptions 
  */
 export type PrismaClientOptions = PrismaClientOptionsWithAccelerateUrl | PrismaClientOptionsWithAdapter
 export type GlobalOmitConfig = {
+  masterRecord?: Prisma.MasterRecordOmit
+  sareeEntry?: Prisma.SareeEntryOmit
   adminUser?: Prisma.AdminUserOmit
   weaver?: Prisma.WeaverOmit
   inventoryItem?: Prisma.InventoryItemOmit

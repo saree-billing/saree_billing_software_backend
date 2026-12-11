@@ -31,6 +31,43 @@ enum TaxMode {
   NONE
 }
 
+enum MasterKind {
+  CUSTOMER
+  SUPPLIER
+  THIRD_PARTY
+  FINANCIAL_YEAR
+}
+
+model MasterRecord {
+  uuid           String     @id @default(uuid()) @db.Uuid
+  kind           MasterKind
+  values         Json
+  advances       Json       @default("[]")
+  rowCreatedUserId String?  @db.Uuid @map("row_created_user")
+  rowCreatedTime DateTime   @default(now()) @map("row_created_time") @db.Timestamptz(6)
+  rowUpdatedUserId String?  @db.Uuid @map("row_updated_user")
+  rowUpdatedTime DateTime   @updatedAt @map("row_updated_time") @db.Timestamptz(6)
+
+  @@index([kind])
+  @@map("master_records")
+}
+
+model SareeEntry {
+  uuid             String   @id @default(uuid()) @db.Uuid
+  weaverId         String   @db.Uuid
+  entryDate        DateTime @db.Date
+  lines            Json
+  rowCreatedUserId String?  @db.Uuid @map("row_created_user")
+  rowCreatedTime   DateTime @default(now()) @map("row_created_time") @db.Timestamptz(6)
+  rowUpdatedUserId String?  @db.Uuid @map("row_updated_user")
+  rowUpdatedTime   DateTime @updatedAt @map("row_updated_time") @db.Timestamptz(6)
+  weaver           Weaver   @relation(fields: [weaverId], references: [uuid], onDelete: Restrict)
+
+  @@index([weaverId])
+  @@index([entryDate])
+  @@map("saree_entries")
+}
+
 model AdminUser {
   uuid         String    @id @default(uuid()) @db.Uuid
   username     String    @unique
@@ -71,6 +108,8 @@ model Weaver {
   displayId      String       @unique
   sequenceNumber Int          @unique
   name           String
+  details        Json         @default("{}")
+  advances       Json         @default("[]")
   status         RecordStatus @default(ACTIVE)
 
   rowCreatedUserId String?   @db.Uuid @map("row_created_user")
@@ -79,6 +118,7 @@ model Weaver {
   rowUpdatedTime   DateTime  @updatedAt @map("row_updated_time") @db.Timestamptz(6)
 
   inventoryItems InventoryItem[]
+  sareeEntries  SareeEntry[]
 
   rowCreatedUser AdminUser? @relation("WeaverCreatedBy", fields: [rowCreatedUserId], references: [uuid], onDelete: SetNull)
   rowUpdatedUser AdminUser? @relation("WeaverUpdatedBy", fields: [rowUpdatedUserId], references: [uuid], onDelete: SetNull)

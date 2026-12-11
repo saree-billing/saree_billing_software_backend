@@ -51,6 +51,8 @@ export const AnyNull = runtime.AnyNull
 
 
 export const ModelName = {
+  MasterRecord: 'MasterRecord',
+  SareeEntry: 'SareeEntry',
   AdminUser: 'AdminUser',
   Weaver: 'Weaver',
   InventoryItem: 'InventoryItem',
@@ -77,6 +79,34 @@ export const TransactionIsolationLevel = runtime.makeStrictEnum({
 export type TransactionIsolationLevel = (typeof TransactionIsolationLevel)[keyof typeof TransactionIsolationLevel]
 
 
+export const MasterRecordScalarFieldEnum = {
+  uuid: 'uuid',
+  kind: 'kind',
+  values: 'values',
+  advances: 'advances',
+  rowCreatedUserId: 'rowCreatedUserId',
+  rowCreatedTime: 'rowCreatedTime',
+  rowUpdatedUserId: 'rowUpdatedUserId',
+  rowUpdatedTime: 'rowUpdatedTime'
+} as const
+
+export type MasterRecordScalarFieldEnum = (typeof MasterRecordScalarFieldEnum)[keyof typeof MasterRecordScalarFieldEnum]
+
+
+export const SareeEntryScalarFieldEnum = {
+  uuid: 'uuid',
+  weaverId: 'weaverId',
+  entryDate: 'entryDate',
+  lines: 'lines',
+  rowCreatedUserId: 'rowCreatedUserId',
+  rowCreatedTime: 'rowCreatedTime',
+  rowUpdatedUserId: 'rowUpdatedUserId',
+  rowUpdatedTime: 'rowUpdatedTime'
+} as const
+
+export type SareeEntryScalarFieldEnum = (typeof SareeEntryScalarFieldEnum)[keyof typeof SareeEntryScalarFieldEnum]
+
+
 export const AdminUserScalarFieldEnum = {
   uuid: 'uuid',
   username: 'username',
@@ -97,6 +127,8 @@ export const WeaverScalarFieldEnum = {
   displayId: 'displayId',
   sequenceNumber: 'sequenceNumber',
   name: 'name',
+  details: 'details',
+  advances: 'advances',
   status: 'status',
   rowCreatedUserId: 'rowCreatedUserId',
   rowCreatedTime: 'rowCreatedTime',
@@ -250,12 +282,28 @@ export const SortOrder = {
 export type SortOrder = (typeof SortOrder)[keyof typeof SortOrder]
 
 
+export const JsonNullValueInput = {
+  JsonNull: JsonNull
+} as const
+
+export type JsonNullValueInput = (typeof JsonNullValueInput)[keyof typeof JsonNullValueInput]
+
+
 export const QueryMode = {
   default: 'default',
   insensitive: 'insensitive'
 } as const
 
 export type QueryMode = (typeof QueryMode)[keyof typeof QueryMode]
+
+
+export const JsonNullValueFilter = {
+  DbNull: DbNull,
+  JsonNull: JsonNull,
+  AnyNull: AnyNull
+} as const
+
+export type JsonNullValueFilter = (typeof JsonNullValueFilter)[keyof typeof JsonNullValueFilter]
 
 
 export const NullsOrder = {

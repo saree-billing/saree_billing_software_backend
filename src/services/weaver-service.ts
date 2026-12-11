@@ -47,7 +47,9 @@ export async function getWeaverById(id: string) {
   return weaver;
 }
 
-export async function createWeaver(name: string, actorId: string) {
+type WeaverInput = { name: string; details?: Record<string, string>; advances?: Array<{ id: string; date: string; amount: string; description: string }> };
+
+export async function createWeaver(input: WeaverInput, actorId: string) {
   return prisma.$transaction(async (tx) => {
     const sequence = await allocateSequence(tx, "WEAVER", actorId);
 
@@ -55,7 +57,7 @@ export async function createWeaver(name: string, actorId: string) {
       data: {
         displayId: formatDisplayId("W", sequence),
         sequenceNumber: sequence,
-        name,
+        ...input,
         rowCreatedUserId: actorId,
         rowUpdatedUserId: actorId,
       },
@@ -63,7 +65,7 @@ export async function createWeaver(name: string, actorId: string) {
   });
 }
 
-export async function renameWeaver(id: string, name: string, actorId: string) {
+export async function renameWeaver(id: string, input: WeaverInput, actorId: string) {
   const existing = await prisma.weaver.findUnique({ where: { uuid: id }, select: { uuid: true } });
 
   if (!existing) {
@@ -72,7 +74,7 @@ export async function renameWeaver(id: string, name: string, actorId: string) {
 
   return prisma.weaver.update({
     where: { uuid: id },
-    data: { name, rowUpdatedUserId: actorId },
+    data: { ...input, rowUpdatedUserId: actorId },
   });
 }
 

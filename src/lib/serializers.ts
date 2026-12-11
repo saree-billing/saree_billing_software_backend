@@ -13,6 +13,8 @@ export function serializeWeaver(weaver: Weaver) {
     id: weaver.uuid,
     displayId: weaver.displayId,
     name: weaver.name,
+    details: weaver.details,
+    advances: weaver.advances,
     status: weaver.status,
     createdAt: weaver.rowCreatedTime.toISOString(),
     updatedAt: weaver.rowUpdatedTime.toISOString(),

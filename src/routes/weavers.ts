@@ -32,7 +32,7 @@ weaversRouter.get("/", async (req, res) => {
 
 weaversRouter.post("/", async (req, res) => {
   const input = createWeaverSchema.parse(req.body);
-  const weaver = await createWeaver(input.name, getActorId(req));
+  const weaver = await createWeaver(input, getActorId(req));
 
   res.status(201).json({ data: serializeWeaver(weaver) });
 });
@@ -50,7 +50,7 @@ weaversRouter.patch("/:id", async (req, res) => {
   if (!isUuid(id)) throw notFound("Weaver not found.");
 
   const input = updateWeaverSchema.parse(req.body);
-  const weaver = await renameWeaver(id, input.name, getActorId(req));
+  const weaver = await renameWeaver(id, input, getActorId(req));
 
   res.status(200).json({ data: serializeWeaver(weaver) });
 });

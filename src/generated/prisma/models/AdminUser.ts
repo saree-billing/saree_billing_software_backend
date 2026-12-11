@@ -564,20 +564,12 @@ export type AdminUserUncheckedCreateNestedManyWithoutRowUpdatedUserInput = {
   connect?: Prisma.AdminUserWhereUniqueInput | Prisma.AdminUserWhereUniqueInput[]
 }
 
-export type StringFieldUpdateOperationsInput = {
-  set?: string
-}
-
 export type BoolFieldUpdateOperationsInput = {
   set?: boolean
 }
 
 export type NullableDateTimeFieldUpdateOperationsInput = {
   set?: Date | string | null
-}
-
-export type DateTimeFieldUpdateOperationsInput = {
-  set?: Date | string
 }
 
 export type AdminUserUpdateOneWithoutAdminUsersCreatedNestedInput = {
@@ -626,10 +618,6 @@ export type AdminUserUpdateManyWithoutRowUpdatedUserNestedInput = {
   update?: Prisma.AdminUserUpdateWithWhereUniqueWithoutRowUpdatedUserInput | Prisma.AdminUserUpdateWithWhereUniqueWithoutRowUpdatedUserInput[]
   updateMany?: Prisma.AdminUserUpdateManyWithWhereWithoutRowUpdatedUserInput | Prisma.AdminUserUpdateManyWithWhereWithoutRowUpdatedUserInput[]
   deleteMany?: Prisma.AdminUserScalarWhereInput | Prisma.AdminUserScalarWhereInput[]
-}
-
-export type NullableStringFieldUpdateOperationsInput = {
-  set?: string | null
 }
 
 export type AdminUserUncheckedUpdateManyWithoutRowCreatedUserNestedInput = {
