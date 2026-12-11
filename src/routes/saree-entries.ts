@@ -23,7 +23,7 @@ sareeEntriesRouter.get("/next-si-code", async (_req, res) => {
     where: { key: "SAREE_SI" },
     select: { nextValue: true },
   });
-  const nextValue = counter ? Number(counter.nextValue) : 2501;
+  const nextValue = counter ? Number(counter.nextValue) - 1 : 2500;
   res.json({ data: { siCode: formatSareeSiCode(nextValue) } });
 });
 sareeEntriesRouter.get("/:id", async (req, res) => {
