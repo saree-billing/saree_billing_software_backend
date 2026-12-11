@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
 import { isUuid } from "../lib/ids.js";
 import { notFound } from "../lib/errors.js";
+import { allocateSequenceRange, formatSareeSiCode } from "../lib/sequences.js";
 import { getActorId } from "../middleware/auth.js";
 
 const line = z.object({ id: z.string().max(100), siCode: z.string().max(100), refCode: z.string().max(100), brandName: z.string().max(200), itemName: z.string().max(200), qty: z.string().regex(/^[1-9]\d{0,8}$/), image: z.object({ name: z.string().max(255), data: z.string().max(700000).regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/) }).nullable() });
@@ -17,6 +18,14 @@ sareeEntriesRouter.get("/", async (_req, res) => {
   const entries = await prisma.sareeEntry.findMany({ include: { weaver: { select: { name: true } } }, orderBy: { rowCreatedTime: "desc" }, take: 1000 });
   res.json({ data: entries.map(serialize) });
 });
+sareeEntriesRouter.get("/next-si-code", async (_req, res) => {
+  const counter = await prisma.sequenceCounter.findUnique({
+    where: { key: "SAREE_SI" },
+    select: { nextValue: true },
+  });
+  const nextValue = counter ? Number(counter.nextValue) : 2501;
+  res.json({ data: { siCode: formatSareeSiCode(nextValue) } });
+});
 sareeEntriesRouter.get("/:id", async (req, res) => {
   const id = req.params.id ?? "";
   if (!isUuid(id)) throw notFound("Saree entry not found.");
@@ -29,7 +38,25 @@ sareeEntriesRouter.post("/", async (req, res) => {
   const weaver = await prisma.weaver.findFirst({ where: { uuid: input.weaverId, status: "ACTIVE" } });
   if (!weaver) throw notFound("Active weaver not found.");
   const actor = getActorId(req);
-  const entry = await prisma.sareeEntry.create({ data: { weaverId: input.weaverId, entryDate: new Date(`${input.date}T00:00:00Z`), lines: input.lines, rowCreatedUserId: actor, rowUpdatedUserId: actor }, include: { weaver: { select: { name: true } } } });
+  const entry = await prisma.$transaction(async (tx) => {
+    const firstSiCode = await allocateSequenceRange(tx, "SAREE_SI", input.lines.length, actor);
+    const lines = input.lines.map((line, index) => ({
+      ...line,
+      siCode: formatSareeSiCode(firstSiCode + index),
+      refCode: "1",
+    }));
+
+    return tx.sareeEntry.create({
+      data: {
+        weaverId: input.weaverId,
+        entryDate: new Date(`${input.date}T00:00:00Z`),
+        lines,
+        rowCreatedUserId: actor,
+        rowUpdatedUserId: actor,
+      },
+      include: { weaver: { select: { name: true } } },
+    });
+  });
   res.status(201).json({ data: serialize(entry) });
 });
 sareeEntriesRouter.delete("/:id", async (req, res) => {

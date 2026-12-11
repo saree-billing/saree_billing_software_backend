@@ -67,6 +67,7 @@ export async function seedDatabase(client: PrismaClient = prisma): Promise<void>
       { key: "INVENTORY", nextValue: 0n },
       { key: "INVOICE_ACCOUNT_1", nextValue: 1n },
       { key: "INVOICE_ACCOUNT_2", nextValue: 1n },
+      { key: "SAREE_SI", nextValue: 2501n },
     ],
     skipDuplicates: true,
   });
@@ -75,7 +76,7 @@ export async function seedDatabase(client: PrismaClient = prisma): Promise<void>
 async function main(): Promise<void> {
   await seedDatabase();
   console.log(
-    "[seed] Ready: demo admin, 2 billing accounts, business profile, 4 sequence counters. No sample invoices were created.",
+    "[seed] Ready: demo admin, 2 billing accounts, business profile, 5 sequence counters. No sample invoices were created.",
   );
 }
 
