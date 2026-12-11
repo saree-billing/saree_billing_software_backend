@@ -1,0 +1,266 @@
+// Saree Business Management System — Prisma schema (Phase 1)
+// Money uses Decimal(12,2). Issued bills are never cascade-deleted.
+// Audit convention (every table): uuid, row_created_user, row_created_time,
+// row_updated_user, row_updated_time.
+
+generator client {
+  provider               = "prisma-client"
+  output                 = "../src/generated/prisma"
+  runtime                = "nodejs"
+  moduleFormat           = "esm"
+  generatedFileExtension = "ts"
+  importFileExtension    = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum RecordStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum BillStatus {
+  ISSUED
+}
+
+enum TaxMode {
+  INTRA
+  INTER
+  NONE
+}
+
+model AdminUser {
+  uuid         String    @id @default(uuid()) @db.Uuid
+  username     String    @unique
+  passwordHash String
+  isActive     Boolean   @default(true)
+  lastLoginAt  DateTime?
+
+  rowCreatedUserId String?   @db.Uuid @map("row_created_user")
+  rowCreatedTime   DateTime  @default(now()) @map("row_created_time") @db.Timestamptz(6)
+  rowUpdatedUserId String?   @db.Uuid @map("row_updated_user")
+  rowUpdatedTime   DateTime  @updatedAt @map("row_updated_time") @db.Timestamptz(6)
+
+  rowCreatedUser  AdminUser? @relation("AdminUserCreatedBy", fields: [rowCreatedUserId], references: [uuid], onDelete: SetNull)
+  rowUpdatedUser  AdminUser? @relation("AdminUserUpdatedBy", fields: [rowUpdatedUserId], references: [uuid], onDelete: SetNull)
+  adminUsersCreated AdminUser[] @relation("AdminUserCreatedBy")
+  adminUsersUpdated AdminUser[] @relation("AdminUserUpdatedBy")
+
+  weaversCreated            Weaver[]          @relation("WeaverCreatedBy")
+  weaversUpdated            Weaver[]          @relation("WeaverUpdatedBy")
+  inventoryItemsCreated     InventoryItem[]   @relation("InventoryItemCreatedBy")
+  inventoryItemsUpdated     InventoryItem[]   @relation("InventoryItemUpdatedBy")
+  billingAccountsCreated    BillingAccount[]  @relation("BillingAccountCreatedBy")
+  billingAccountsUpdated    BillingAccount[]  @relation("BillingAccountUpdatedBy")
+  billsCreated              Bill[]            @relation("BillCreatedBy")
+  billsUpdated              Bill[]            @relation("BillUpdatedBy")
+  billItemsCreated          BillItem[]        @relation("BillItemCreatedBy")
+  billItemsUpdated          BillItem[]        @relation("BillItemUpdatedBy")
+  businessProfilesCreated   BusinessProfile[] @relation("BusinessProfileCreatedBy")
+  businessProfilesUpdated   BusinessProfile[] @relation("BusinessProfileUpdatedBy")
+  sequenceCountersCreated   SequenceCounter[] @relation("SequenceCounterCreatedBy")
+  sequenceCountersUpdated   SequenceCounter[] @relation("SequenceCounterUpdatedBy")
+
+  @@map("admin_users")
+}
+
+model Weaver {
+  uuid           String       @id @default(uuid()) @db.Uuid
+  displayId      String       @unique
+  sequenceNumber Int          @unique
+  name           String
+  status         RecordStatus @default(ACTIVE)
+
+  rowCreatedUserId String?   @db.Uuid @map("row_created_user")
+  rowCreatedTime   DateTime  @default(now()) @map("row_created_time") @db.Timestamptz(6)
+  rowUpdatedUserId String?   @db.Uuid @map("row_updated_user")
+  rowUpdatedTime   DateTime  @updatedAt @map("row_updated_time") @db.Timestamptz(6)
+
+  inventoryItems InventoryItem[]
+
+  rowCreatedUser AdminUser? @relation("WeaverCreatedBy", fields: [rowCreatedUserId], references: [uuid], onDelete: SetNull)
+  rowUpdatedUser AdminUser? @relation("WeaverUpdatedBy", fields: [rowUpdatedUserId], references: [uuid], onDelete: SetNull)
+
+  @@index([status])
+  @@index([name])
+  @@map("weavers")
+}
+
+model InventoryItem {
+  uuid           String       @id @default(uuid()) @db.Uuid
+  displayId      String       @unique
+  sequenceNumber Int          @unique
+  name           String
+  hsnCode        String
+  amount         Decimal      @db.Decimal(12, 2)
+  weaverId       String       @db.Uuid
+  status         RecordStatus @default(ACTIVE)
+
+  rowCreatedUserId String?   @db.Uuid @map("row_created_user")
+  rowCreatedTime   DateTime  @default(now()) @map("row_created_time") @db.Timestamptz(6)
+  rowUpdatedUserId String?   @db.Uuid @map("row_updated_user")
+  rowUpdatedTime   DateTime  @updatedAt @map("row_updated_time") @db.Timestamptz(6)
+
+  weaver    Weaver     @relation(fields: [weaverId], references: [uuid], onDelete: Restrict, onUpdate: Restrict)
+  billItems BillItem[]
+
+  rowCreatedUser AdminUser? @relation("InventoryItemCreatedBy", fields: [rowCreatedUserId], references: [uuid], onDelete: SetNull)
+  rowUpdatedUser AdminUser? @relation("InventoryItemUpdatedBy", fields: [rowUpdatedUserId], references: [uuid], onDelete: SetNull)
+
+  @@index([status])
+  @@index([weaverId])
+  @@index([name])
+  @@index([hsnCode])
+  @@map("inventory_items")
+}
+
+model BillingAccount {
+  uuid         String   @id @default(uuid()) @db.Uuid
+  accountCode  String   @unique
+  displayName  String
+  templateKey  String
+  isConfigured Boolean  @default(false)
+  isActive     Boolean  @default(true)
+
+  rowCreatedUserId String?   @db.Uuid @map("row_created_user")
+  rowCreatedTime   DateTime  @default(now()) @map("row_created_time") @db.Timestamptz(6)
+  rowUpdatedUserId String?   @db.Uuid @map("row_updated_user")
+  rowUpdatedTime   DateTime  @updatedAt @map("row_updated_time") @db.Timestamptz(6)
+
+  bills Bill[]
+
+  rowCreatedUser AdminUser? @relation("BillingAccountCreatedBy", fields: [rowCreatedUserId], references: [uuid], onDelete: SetNull)
+  rowUpdatedUser AdminUser? @relation("BillingAccountUpdatedBy", fields: [rowUpdatedUserId], references: [uuid], onDelete: SetNull)
+
+  @@map("billing_accounts")
+}
+
+model Bill {
+  uuid             String     @id @default(uuid()) @db.Uuid
+  billingAccountId String     @db.Uuid
+  invoiceNumber    String
+  invoiceDate      DateTime   @db.Date
+  invoiceType      String     @default("Credit")
+  status           BillStatus @default(ISSUED)
+  taxMode          TaxMode
+
+  idempotencyKey String @unique @db.Uuid
+
+  receiverName      String
+  receiverAddress   String
+  receiverMobile    String @default("")
+  receiverGstin     String @default("")
+  receiverStateCode String @default("")
+
+  sellerBusinessName  String
+  sellerAddress       String
+  sellerMobile        String
+  sellerOfficePhone   String
+  sellerGstin         String
+  sellerLogoUrl       String
+  sellerBankName      String
+  sellerAccountName   String
+  sellerAccountNumber String
+  sellerIfscCode      String
+
+  totalQuantity   Decimal @db.Decimal(12, 2)
+  subtotal        Decimal @db.Decimal(12, 2)
+  discountPercent Decimal @db.Decimal(5, 2)
+  discountAmount  Decimal @db.Decimal(12, 2)
+  taxableAmount   Decimal @db.Decimal(12, 2)
+  cgstRate        Decimal @db.Decimal(5, 2)
+  cgstAmount      Decimal @db.Decimal(12, 2)
+  sgstRate        Decimal @db.Decimal(5, 2)
+  sgstAmount      Decimal @db.Decimal(12, 2)
+  igstRate        Decimal @db.Decimal(5, 2)
+  igstAmount      Decimal @db.Decimal(12, 2)
+  totalAfterTax   Decimal @db.Decimal(12, 2)
+  amountInWords   String
+
+  rowCreatedUserId String?   @db.Uuid @map("row_created_user")
+  rowCreatedTime   DateTime  @default(now()) @map("row_created_time") @db.Timestamptz(6)
+  rowUpdatedUserId String?   @db.Uuid @map("row_updated_user")
+  rowUpdatedTime   DateTime  @updatedAt @map("row_updated_time") @db.Timestamptz(6)
+
+  billingAccount BillingAccount @relation(fields: [billingAccountId], references: [uuid], onDelete: Restrict, onUpdate: Restrict)
+  items          BillItem[]
+
+  rowCreatedUser AdminUser? @relation("BillCreatedBy", fields: [rowCreatedUserId], references: [uuid], onDelete: SetNull)
+  rowUpdatedUser AdminUser? @relation("BillUpdatedBy", fields: [rowUpdatedUserId], references: [uuid], onDelete: SetNull)
+
+  @@unique([billingAccountId, invoiceNumber])
+  @@index([billingAccountId, rowCreatedTime])
+  @@index([receiverName])
+  @@map("bills")
+}
+
+model BillItem {
+  uuid            String  @id @default(uuid()) @db.Uuid
+  billId          String  @db.Uuid
+  inventoryItemId String? @db.Uuid
+  lineNumber      Int
+  description     String
+  itemName        String  @default("")
+  hsnCode         String
+  quantity        Decimal @db.Decimal(12, 2)
+  rate            Decimal @db.Decimal(12, 2)
+  amount          Decimal @db.Decimal(12, 2)
+
+  rowCreatedUserId String?   @db.Uuid @map("row_created_user")
+  rowCreatedTime   DateTime  @default(now()) @map("row_created_time") @db.Timestamptz(6)
+  rowUpdatedUserId String?   @db.Uuid @map("row_updated_user")
+  rowUpdatedTime   DateTime  @updatedAt @map("row_updated_time") @db.Timestamptz(6)
+
+  bill          Bill           @relation(fields: [billId], references: [uuid], onDelete: Restrict, onUpdate: Restrict)
+  inventoryItem InventoryItem? @relation(fields: [inventoryItemId], references: [uuid], onDelete: SetNull, onUpdate: Restrict)
+
+  rowCreatedUser AdminUser? @relation("BillItemCreatedBy", fields: [rowCreatedUserId], references: [uuid], onDelete: SetNull)
+  rowUpdatedUser AdminUser? @relation("BillItemUpdatedBy", fields: [rowUpdatedUserId], references: [uuid], onDelete: SetNull)
+
+  @@unique([billId, lineNumber])
+  @@index([inventoryItemId])
+  @@map("bill_items")
+}
+
+model BusinessProfile {
+  uuid       String @id @default(uuid()) @db.Uuid
+  profileKey String @unique @default("DEFAULT")
+  businessName  String
+  address       String
+  mobile        String
+  officePhone   String
+  gstin         String
+  logoUrl       String
+  bankName      String
+  accountName   String
+  accountNumber String
+  ifscCode      String
+
+  rowCreatedUserId String?   @db.Uuid @map("row_created_user")
+  rowCreatedTime   DateTime  @default(now()) @map("row_created_time") @db.Timestamptz(6)
+  rowUpdatedUserId String?   @db.Uuid @map("row_updated_user")
+  rowUpdatedTime   DateTime  @updatedAt @map("row_updated_time") @db.Timestamptz(6)
+
+  rowCreatedUser AdminUser? @relation("BusinessProfileCreatedBy", fields: [rowCreatedUserId], references: [uuid], onDelete: SetNull)
+  rowUpdatedUser AdminUser? @relation("BusinessProfileUpdatedBy", fields: [rowUpdatedUserId], references: [uuid], onDelete: SetNull)
+
+  @@map("business_profiles")
+}
+
+model SequenceCounter {
+  uuid      String @id @default(uuid()) @db.Uuid
+  key       String @unique
+  nextValue BigInt
+
+  rowCreatedUserId String?   @db.Uuid @map("row_created_user")
+  rowCreatedTime   DateTime  @default(now()) @map("row_created_time") @db.Timestamptz(6)
+  rowUpdatedUserId String?   @db.Uuid @map("row_updated_user")
+  rowUpdatedTime   DateTime  @updatedAt @map("row_updated_time") @db.Timestamptz(6)
+
+  rowCreatedUser AdminUser? @relation("SequenceCounterCreatedBy", fields: [rowCreatedUserId], references: [uuid], onDelete: SetNull)
+  rowUpdatedUser AdminUser? @relation("SequenceCounterUpdatedBy", fields: [rowUpdatedUserId], references: [uuid], onDelete: SetNull)
+
+  @@map("sequence_counters")
+}
