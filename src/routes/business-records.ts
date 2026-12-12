@@ -54,6 +54,19 @@ businessRecordsRouter.post("/:company/:kind", async (req, res) => {
   res.status(201).json({ data: serialize(record) });
 });
 
+businessRecordsRouter.patch("/:company/:kind/:id", async (req, res) => {
+  const { company, kind } = scope(req.params);
+  const input = inputSchema.parse(req.body);
+  const actor = getActorId(req);
+  const result = await prisma.businessRecord.updateMany({
+    where: { uuid: req.params.id ?? "", company, kind },
+    data: { recordDate: new Date(`${input.date}T00:00:00Z`), values: input.values, rowUpdatedUserId: actor },
+  });
+  if (!result.count) throw notFound("Business record not found.");
+  const record = await prisma.businessRecord.findUniqueOrThrow({ where: { uuid: req.params.id ?? "" } });
+  res.json({ data: serialize(record) });
+});
+
 businessRecordsRouter.delete("/:company/:kind/:id", async (req, res) => {
   const { company, kind } = scope(req.params);
   const deleted = await prisma.businessRecord.deleteMany({ where: { uuid: req.params.id ?? "", company, kind } });
