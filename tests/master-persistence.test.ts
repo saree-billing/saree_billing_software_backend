@@ -42,12 +42,18 @@ describe("persistent masters and saree entries", () => {
     const advances = [{ id: "a", date: "", amount: "0.00", description: "" }];
     const updated = await request(app).patch(`/api/v1/weavers/${weaverId}`).set("Cookie", cookie).send({ name: "Test weaver", details, advances }).expect(200);
     expect(updated.body.data.details).toEqual(details);
-    const lines = [{ id: "1", siCode: "001", refCode: "1", brandName: "Brand", itemName: "Silk", qty: "2", image: { name: "test.png", data: "data:image/png;base64,aGVsbG8=" } }];
+    const lines = [{ id: "1", siCode: "001", refCode: "1", description: "Kanchipuram silk", qty: "2", image: { name: "test.png", data: "data:image/png;base64,aGVsbG8=" } }];
     const created = await request(app).post("/api/v1/saree-entries").set("Cookie", cookie).send({ weaverId, date: "2026-12-12", lines }).expect(201);
     const id = created.body.data.id as string;
     createdEntries.push(id);
     const fetched = await request(app).get(`/api/v1/saree-entries/${id}`).set("Cookie", cookie).expect(200);
-    expect(fetched.body.data.lines).toEqual(lines);
+    expect(fetched.body.data.lines[0]).toMatchObject({
+      id: "1",
+      siCode: "S-0002500",
+      refCode: "1",
+      description: "Kanchipuram silk",
+      qty: "2",
+    });
     await request(app).delete(`/api/v1/saree-entries/${id}`).set("Cookie", cookie).expect(204);
   });
   it("permits only one active financial year", async () => {

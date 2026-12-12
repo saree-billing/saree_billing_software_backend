@@ -6,7 +6,7 @@ import { notFound } from "../lib/errors.js";
 import { allocateSequenceRange, formatSareeSiCode } from "../lib/sequences.js";
 import { getActorId } from "../middleware/auth.js";
 
-const line = z.object({ id: z.string().max(100), siCode: z.string().max(100), refCode: z.string().max(100), brandName: z.string().max(200), itemName: z.string().max(200), qty: z.string().regex(/^[1-9]\d{0,8}$/), image: z.object({ name: z.string().max(255), data: z.string().max(700000).regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/) }).nullable() });
+const line = z.object({ id: z.string().max(100), siCode: z.string().max(100), refCode: z.string().max(100), description: z.string().max(500), qty: z.string().regex(/^[1-9]\d{0,8}$/), image: z.object({ name: z.string().max(255), data: z.string().max(700000).regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/) }).nullable() });
 const schema = z.object({ weaverId: z.uuid(), date: z.iso.date(), lines: z.array(line).min(1).max(20) });
 function serialize(row: { uuid: string; weaverId: string; entryDate: Date; lines: unknown; rowCreatedTime: Date; weaver: { name: string } }) {
   const lines = row.lines as Array<{ siCode: string; image: unknown }>;
@@ -31,7 +31,13 @@ sareeEntriesRouter.get("/:id", async (req, res) => {
   if (!isUuid(id)) throw notFound("Saree entry not found.");
   const entry = await prisma.sareeEntry.findUnique({ where: { uuid: id }, include: { weaver: { select: { name: true } } } });
   if (!entry) throw notFound("Saree entry not found.");
-  res.json({ data: { ...serialize(entry), lines: entry.lines } });
+  const lines = (entry.lines as Array<Record<string, unknown>>).map((line) => ({
+    ...line,
+    description: typeof line.description === "string"
+      ? line.description
+      : [line.brandName, line.itemName].filter((value): value is string => typeof value === "string" && value.length > 0).join(" "),
+  }));
+  res.json({ data: { ...serialize(entry), lines } });
 });
 sareeEntriesRouter.post("/", async (req, res) => {
   const input = schema.parse(req.body);
