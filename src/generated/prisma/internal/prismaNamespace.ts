@@ -398,6 +398,7 @@ type FieldRefInputType<Model, FieldType> = Model extends never ? never : FieldRe
 
 export const ModelName = {
   MasterRecord: 'MasterRecord',
+  BusinessRecord: 'BusinessRecord',
   SareeEntry: 'SareeEntry',
   AdminUser: 'AdminUser',
   Weaver: 'Weaver',
@@ -422,7 +423,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "masterRecord" | "sareeEntry" | "adminUser" | "weaver" | "inventoryItem" | "billingAccount" | "bill" | "billItem" | "businessProfile" | "sequenceCounter"
+    modelProps: "masterRecord" | "businessRecord" | "sareeEntry" | "adminUser" | "weaver" | "inventoryItem" | "billingAccount" | "bill" | "billItem" | "businessProfile" | "sequenceCounter"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -497,6 +498,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         count: {
           args: Prisma.MasterRecordCountArgs<ExtArgs>
           result: runtime.Types.Utils.Optional<Prisma.MasterRecordCountAggregateOutputType> | number
+        }
+      }
+    }
+    BusinessRecord: {
+      payload: Prisma.$BusinessRecordPayload<ExtArgs>
+      fields: Prisma.BusinessRecordFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.BusinessRecordFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BusinessRecordPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.BusinessRecordFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BusinessRecordPayload>
+        }
+        findFirst: {
+          args: Prisma.BusinessRecordFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BusinessRecordPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.BusinessRecordFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BusinessRecordPayload>
+        }
+        findMany: {
+          args: Prisma.BusinessRecordFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BusinessRecordPayload>[]
+        }
+        create: {
+          args: Prisma.BusinessRecordCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BusinessRecordPayload>
+        }
+        createMany: {
+          args: Prisma.BusinessRecordCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.BusinessRecordCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BusinessRecordPayload>[]
+        }
+        delete: {
+          args: Prisma.BusinessRecordDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BusinessRecordPayload>
+        }
+        update: {
+          args: Prisma.BusinessRecordUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BusinessRecordPayload>
+        }
+        deleteMany: {
+          args: Prisma.BusinessRecordDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.BusinessRecordUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.BusinessRecordUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BusinessRecordPayload>[]
+        }
+        upsert: {
+          args: Prisma.BusinessRecordUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BusinessRecordPayload>
+        }
+        aggregate: {
+          args: Prisma.BusinessRecordAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateBusinessRecord>
+        }
+        groupBy: {
+          args: Prisma.BusinessRecordGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.BusinessRecordGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.BusinessRecordCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.BusinessRecordCountAggregateOutputType> | number
         }
       }
     }
@@ -1219,6 +1294,21 @@ export const MasterRecordScalarFieldEnum = {
 export type MasterRecordScalarFieldEnum = (typeof MasterRecordScalarFieldEnum)[keyof typeof MasterRecordScalarFieldEnum]
 
 
+export const BusinessRecordScalarFieldEnum = {
+  uuid: 'uuid',
+  company: 'company',
+  kind: 'kind',
+  recordDate: 'recordDate',
+  values: 'values',
+  rowCreatedUserId: 'rowCreatedUserId',
+  rowCreatedTime: 'rowCreatedTime',
+  rowUpdatedUserId: 'rowUpdatedUserId',
+  rowUpdatedTime: 'rowUpdatedTime'
+} as const
+
+export type BusinessRecordScalarFieldEnum = (typeof BusinessRecordScalarFieldEnum)[keyof typeof BusinessRecordScalarFieldEnum]
+
+
 export const SareeEntryScalarFieldEnum = {
   uuid: 'uuid',
   weaverId: 'weaverId',
@@ -1503,6 +1593,34 @@ export type ListDateTimeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaM
 
 
 /**
+ * Reference to a field of type 'BusinessUnit'
+ */
+export type EnumBusinessUnitFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'BusinessUnit'>
+    
+
+
+/**
+ * Reference to a field of type 'BusinessUnit[]'
+ */
+export type ListEnumBusinessUnitFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'BusinessUnit[]'>
+    
+
+
+/**
+ * Reference to a field of type 'BusinessRecordKind'
+ */
+export type EnumBusinessRecordKindFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'BusinessRecordKind'>
+    
+
+
+/**
+ * Reference to a field of type 'BusinessRecordKind[]'
+ */
+export type ListEnumBusinessRecordKindFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'BusinessRecordKind[]'>
+    
+
+
+/**
  * Reference to a field of type 'Boolean'
  */
 export type BooleanFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Boolean'>
@@ -1758,6 +1876,7 @@ export interface PrismaClientOptionsWithAdapter extends PrismaClientBaseOptions 
 export type PrismaClientOptions = PrismaClientOptionsWithAccelerateUrl | PrismaClientOptionsWithAdapter
 export type GlobalOmitConfig = {
   masterRecord?: Prisma.MasterRecordOmit
+  businessRecord?: Prisma.BusinessRecordOmit
   sareeEntry?: Prisma.SareeEntryOmit
   adminUser?: Prisma.AdminUserOmit
   weaver?: Prisma.WeaverOmit

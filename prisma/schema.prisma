@@ -38,6 +38,20 @@ enum MasterKind {
   FINANCIAL_YEAR
 }
 
+enum BusinessUnit {
+  SP_ARUL_BAALAJI_SILKS
+  SRI_LAXMI_TRADERS
+}
+
+enum BusinessRecordKind {
+  RAW_MATERIAL_PURCHASE
+  THIRD_PARTY_PURCHASE
+  WEAVER_SAREES
+  SALES_ENTRY
+  RETURN_CREDIT_DEBIT_NOTE
+  STOCK_BARCODE
+}
+
 model MasterRecord {
   uuid           String     @id @default(uuid()) @db.Uuid
   kind           MasterKind
@@ -50,6 +64,25 @@ model MasterRecord {
 
   @@index([kind])
   @@map("master_records")
+}
+
+/// Company-scoped operational records used by the Purchase & Sales modules.
+/// Form fields are retained as JSON so the client-specific entry formats can
+/// evolve without mixing either company's records.
+model BusinessRecord {
+  uuid       String             @id @default(uuid()) @db.Uuid
+  company    BusinessUnit
+  kind       BusinessRecordKind
+  recordDate DateTime           @db.Date @map("record_date")
+  values     Json
+
+  rowCreatedUserId String?   @db.Uuid @map("row_created_user")
+  rowCreatedTime   DateTime  @default(now()) @map("row_created_time") @db.Timestamptz(6)
+  rowUpdatedUserId String?   @db.Uuid @map("row_updated_user")
+  rowUpdatedTime   DateTime  @updatedAt @map("row_updated_time") @db.Timestamptz(6)
+
+  @@index([company, kind, recordDate])
+  @@map("business_records")
 }
 
 model SareeEntry {

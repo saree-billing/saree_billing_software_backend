@@ -41,3 +41,23 @@ export const MasterKind = {
 } as const
 
 export type MasterKind = (typeof MasterKind)[keyof typeof MasterKind]
+
+
+export const BusinessUnit = {
+  SP_ARUL_BAALAJI_SILKS: 'SP_ARUL_BAALAJI_SILKS',
+  SRI_LAXMI_TRADERS: 'SRI_LAXMI_TRADERS'
+} as const
+
+export type BusinessUnit = (typeof BusinessUnit)[keyof typeof BusinessUnit]
+
+
+export const BusinessRecordKind = {
+  RAW_MATERIAL_PURCHASE: 'RAW_MATERIAL_PURCHASE',
+  THIRD_PARTY_PURCHASE: 'THIRD_PARTY_PURCHASE',
+  WEAVER_SAREES: 'WEAVER_SAREES',
+  SALES_ENTRY: 'SALES_ENTRY',
+  RETURN_CREDIT_DEBIT_NOTE: 'RETURN_CREDIT_DEBIT_NOTE',
+  STOCK_BARCODE: 'STOCK_BARCODE'
+} as const
+
+export type BusinessRecordKind = (typeof BusinessRecordKind)[keyof typeof BusinessRecordKind]

@@ -23,6 +23,13 @@ export * from './enums.js';
  */
 export type MasterRecord = Prisma.MasterRecordModel
 /**
+ * Model BusinessRecord
+ * Company-scoped operational records used by the Purchase & Sales modules.
+ * Form fields are retained as JSON so the client-specific entry formats can
+ * evolve without mixing either company's records.
+ */
+export type BusinessRecord = Prisma.BusinessRecordModel
+/**
  * Model SareeEntry
  * 
  */

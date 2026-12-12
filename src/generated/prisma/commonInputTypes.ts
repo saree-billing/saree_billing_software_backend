@@ -166,6 +166,40 @@ export type DateTimeWithAggregatesFilter<$PrismaModel = never> = {
   _max?: Prisma.NestedDateTimeFilter<$PrismaModel>
 }
 
+export type EnumBusinessUnitFilter<$PrismaModel = never> = {
+  equals?: $Enums.BusinessUnit | Prisma.EnumBusinessUnitFieldRefInput<$PrismaModel>
+  in?: $Enums.BusinessUnit[] | Prisma.ListEnumBusinessUnitFieldRefInput<$PrismaModel>
+  notIn?: $Enums.BusinessUnit[] | Prisma.ListEnumBusinessUnitFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumBusinessUnitFilter<$PrismaModel> | $Enums.BusinessUnit
+}
+
+export type EnumBusinessRecordKindFilter<$PrismaModel = never> = {
+  equals?: $Enums.BusinessRecordKind | Prisma.EnumBusinessRecordKindFieldRefInput<$PrismaModel>
+  in?: $Enums.BusinessRecordKind[] | Prisma.ListEnumBusinessRecordKindFieldRefInput<$PrismaModel>
+  notIn?: $Enums.BusinessRecordKind[] | Prisma.ListEnumBusinessRecordKindFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumBusinessRecordKindFilter<$PrismaModel> | $Enums.BusinessRecordKind
+}
+
+export type EnumBusinessUnitWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.BusinessUnit | Prisma.EnumBusinessUnitFieldRefInput<$PrismaModel>
+  in?: $Enums.BusinessUnit[] | Prisma.ListEnumBusinessUnitFieldRefInput<$PrismaModel>
+  notIn?: $Enums.BusinessUnit[] | Prisma.ListEnumBusinessUnitFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumBusinessUnitWithAggregatesFilter<$PrismaModel> | $Enums.BusinessUnit
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumBusinessUnitFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumBusinessUnitFilter<$PrismaModel>
+}
+
+export type EnumBusinessRecordKindWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.BusinessRecordKind | Prisma.EnumBusinessRecordKindFieldRefInput<$PrismaModel>
+  in?: $Enums.BusinessRecordKind[] | Prisma.ListEnumBusinessRecordKindFieldRefInput<$PrismaModel>
+  notIn?: $Enums.BusinessRecordKind[] | Prisma.ListEnumBusinessRecordKindFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumBusinessRecordKindWithAggregatesFilter<$PrismaModel> | $Enums.BusinessRecordKind
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumBusinessRecordKindFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumBusinessRecordKindFilter<$PrismaModel>
+}
+
 export type StringFilter<$PrismaModel = never> = {
   equals?: string | Prisma.StringFieldRefInput<$PrismaModel>
   in?: string[] | Prisma.ListStringFieldRefInput<$PrismaModel>
@@ -533,6 +567,40 @@ export type NestedDateTimeWithAggregatesFilter<$PrismaModel = never> = {
   _count?: Prisma.NestedIntFilter<$PrismaModel>
   _min?: Prisma.NestedDateTimeFilter<$PrismaModel>
   _max?: Prisma.NestedDateTimeFilter<$PrismaModel>
+}
+
+export type NestedEnumBusinessUnitFilter<$PrismaModel = never> = {
+  equals?: $Enums.BusinessUnit | Prisma.EnumBusinessUnitFieldRefInput<$PrismaModel>
+  in?: $Enums.BusinessUnit[] | Prisma.ListEnumBusinessUnitFieldRefInput<$PrismaModel>
+  notIn?: $Enums.BusinessUnit[] | Prisma.ListEnumBusinessUnitFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumBusinessUnitFilter<$PrismaModel> | $Enums.BusinessUnit
+}
+
+export type NestedEnumBusinessRecordKindFilter<$PrismaModel = never> = {
+  equals?: $Enums.BusinessRecordKind | Prisma.EnumBusinessRecordKindFieldRefInput<$PrismaModel>
+  in?: $Enums.BusinessRecordKind[] | Prisma.ListEnumBusinessRecordKindFieldRefInput<$PrismaModel>
+  notIn?: $Enums.BusinessRecordKind[] | Prisma.ListEnumBusinessRecordKindFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumBusinessRecordKindFilter<$PrismaModel> | $Enums.BusinessRecordKind
+}
+
+export type NestedEnumBusinessUnitWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.BusinessUnit | Prisma.EnumBusinessUnitFieldRefInput<$PrismaModel>
+  in?: $Enums.BusinessUnit[] | Prisma.ListEnumBusinessUnitFieldRefInput<$PrismaModel>
+  notIn?: $Enums.BusinessUnit[] | Prisma.ListEnumBusinessUnitFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumBusinessUnitWithAggregatesFilter<$PrismaModel> | $Enums.BusinessUnit
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumBusinessUnitFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumBusinessUnitFilter<$PrismaModel>
+}
+
+export type NestedEnumBusinessRecordKindWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.BusinessRecordKind | Prisma.EnumBusinessRecordKindFieldRefInput<$PrismaModel>
+  in?: $Enums.BusinessRecordKind[] | Prisma.ListEnumBusinessRecordKindFieldRefInput<$PrismaModel>
+  notIn?: $Enums.BusinessRecordKind[] | Prisma.ListEnumBusinessRecordKindFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumBusinessRecordKindWithAggregatesFilter<$PrismaModel> | $Enums.BusinessRecordKind
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumBusinessRecordKindFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumBusinessRecordKindFilter<$PrismaModel>
 }
 
 export type NestedBoolFilter<$PrismaModel = never> = {

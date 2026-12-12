@@ -52,6 +52,7 @@ export const AnyNull = runtime.AnyNull
 
 export const ModelName = {
   MasterRecord: 'MasterRecord',
+  BusinessRecord: 'BusinessRecord',
   SareeEntry: 'SareeEntry',
   AdminUser: 'AdminUser',
   Weaver: 'Weaver',
@@ -91,6 +92,21 @@ export const MasterRecordScalarFieldEnum = {
 } as const
 
 export type MasterRecordScalarFieldEnum = (typeof MasterRecordScalarFieldEnum)[keyof typeof MasterRecordScalarFieldEnum]
+
+
+export const BusinessRecordScalarFieldEnum = {
+  uuid: 'uuid',
+  company: 'company',
+  kind: 'kind',
+  recordDate: 'recordDate',
+  values: 'values',
+  rowCreatedUserId: 'rowCreatedUserId',
+  rowCreatedTime: 'rowCreatedTime',
+  rowUpdatedUserId: 'rowUpdatedUserId',
+  rowUpdatedTime: 'rowUpdatedTime'
+} as const
+
+export type BusinessRecordScalarFieldEnum = (typeof BusinessRecordScalarFieldEnum)[keyof typeof BusinessRecordScalarFieldEnum]
 
 
 export const SareeEntryScalarFieldEnum = {

@@ -9,6 +9,7 @@ import { inventoryRouter } from "./inventory.js";
 import { weaversRouter } from "./weavers.js";
 import { mastersRouter } from "./masters.js";
 import { sareeEntriesRouter } from "./saree-entries.js";
+import { businessRecordsRouter } from "./business-records.js";
 
 export const apiRouter = Router();
 
@@ -26,3 +27,4 @@ apiRouter.use("/inventory", inventoryRouter);
 apiRouter.use("/billing-accounts", billingAccountsRouter);
 apiRouter.use("/bills", billsRouter);
 apiRouter.use("/business-profile", businessProfileRouter);
+apiRouter.use("/business-records", businessRecordsRouter);

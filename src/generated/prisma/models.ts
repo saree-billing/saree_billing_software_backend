@@ -9,6 +9,7 @@
  * 🟢 You can import this file directly.
  */
 export type * from './models/MasterRecord.js'
+export type * from './models/BusinessRecord.js'
 export type * from './models/SareeEntry.js'
 export type * from './models/AdminUser.js'
 export type * from './models/Weaver.js'
