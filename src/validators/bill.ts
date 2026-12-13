@@ -13,7 +13,7 @@ const receiverSchema = z.object({
     .trim()
     .min(1, "Receiver address is required.")
     .max(500, "Receiver address must be at most 500 characters."),
-  mobile: z.string().trim().max(30, "Mobile must be at most 30 characters.").optional().default(""),
+  mobile: z.string().trim().regex(/^$|^\d{10}$/, "Enter a valid 10-digit Indian mobile number.").optional().default(""),
   gstin: z.string().trim().max(20, "GSTIN must be at most 20 characters.").optional().default(""),
   stateCode: z.string().trim().max(10, "State code must be at most 10 characters.").optional().default(""),
 });

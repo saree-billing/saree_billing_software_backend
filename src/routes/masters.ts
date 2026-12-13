@@ -17,6 +17,8 @@ function validateInput(kind: (typeof kinds)[keyof typeof kinds], input: z.infer<
   const required = kind === "FINANCIAL_YEAR" ? ["label", "startDate", "endDate"] : kind === "THIRD_PARTY" ? ["name", "openingBalance"] : ["name", "state", "gstin", "address", "stateCode", "openingBalance"];
   const missing = required.filter((key) => !input.values[key]?.trim());
   if (missing.length) throw validationError(missing.map((field) => ({ field, message: `${field} is required.` })));
+  const mobile = input.values.mobile?.trim() ?? "";
+  if (mobile && !/^\d{10}$/.test(mobile)) throw validationError([{ field: "mobile", message: "Enter a valid 10-digit Indian mobile number." }]);
   if (kind === "FINANCIAL_YEAR") {
     const { startDate = "", endDate = "", isActive = "" } = input.values;
     if (!z.iso.date().safeParse(startDate).success) throw validationError([{ field: "startDate", message: "Enter a valid start date." }]);
