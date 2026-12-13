@@ -28,7 +28,7 @@ describe("persistent masters and saree entries", () => {
   it("saves, reads and updates master fields and advance rows", async () => {
     const body = { values: { name: "Test customer", state: "Tamil Nadu", gstin: "test", address: "test", stateCode: "33", openingBalance: "12.50" }, advances: [{ id: "a", date: "2026-12-12", amount: "5.00", description: "advance" }] };
     const created = await request(app).post("/api/v1/masters/customer").set("Cookie", cookie).send(body).expect(201);
-    const id = created.body.data.id as string;
+    const id = created.body.data[0].id as string;
     createdMasters.push(id);
     expect(created.body.data.advances).toEqual(body.advances);
     const updated = await request(app).patch(`/api/v1/masters/customer/${id}`).set("Cookie", cookie).send({ ...body, values: { ...body.values, name: "Updated" } }).expect(200);

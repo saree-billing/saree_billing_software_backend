@@ -44,7 +44,7 @@ sareeEntriesRouter.post("/", async (req, res) => {
   const weaver = await prisma.weaver.findFirst({ where: { uuid: input.weaverId, status: "ACTIVE" } });
   if (!weaver) throw notFound("Active weaver not found.");
   const actor = getActorId(req);
-  const entry = await prisma.$transaction(async (tx) => {
+  const entries = await prisma.$transaction(async (tx) => {
     const firstSiCode = await allocateSequenceRange(tx, "SAREE_SI", input.lines.length, actor);
     const lines = input.lines.map((line, index) => ({
       ...line,
@@ -52,18 +52,18 @@ sareeEntriesRouter.post("/", async (req, res) => {
       refCode: "1",
     }));
 
-    return tx.sareeEntry.create({
+    return Promise.all(lines.map((line) => tx.sareeEntry.create({
       data: {
         weaverId: input.weaverId,
         entryDate: new Date(`${input.date}T00:00:00Z`),
-        lines,
+        lines: [line],
         rowCreatedUserId: actor,
         rowUpdatedUserId: actor,
       },
       include: { weaver: { select: { name: true } } },
-    });
+    })));
   });
-  res.status(201).json({ data: serialize(entry) });
+  res.status(201).json({ data: entries.map(serialize) });
 });
 sareeEntriesRouter.delete("/:id", async (req, res) => {
   const id = req.params.id ?? "";
