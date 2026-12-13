@@ -49,7 +49,7 @@ describe("persistent masters and saree entries", () => {
     const fetched = await request(app).get(`/api/v1/saree-entries/${id}`).set("Cookie", cookie).expect(200);
     expect(fetched.body.data.lines[0]).toMatchObject({
       id: "1",
-      siCode: "S-0002500",
+      siCode: "0001",
       refCode: "1",
       description: "Kanchipuram silk",
       qty: "2",

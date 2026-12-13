@@ -11,7 +11,7 @@ export type SequenceKey =
 /**
  * Atomically reserves a contiguous range of values inside a transaction.
  * The seeded counters hold the next value to allocate (WEAVER=0, INVENTORY=0,
- * invoice counters=1, SAREE_SI=2500), so the allocated range starts at
+ * invoice counters=1, SAREE_SI=1), so the allocated range starts at
  * `nextValue - count`.
  */
 export async function allocateSequenceRange(
@@ -47,7 +47,7 @@ export function formatDisplayId(prefix: "W" | "S", index: number): string {
   return `${prefix}${String(index).padStart(2, "0")}`;
 }
 
-/** SI codes are always `S-0` followed by six zero-padded digits (from 2500). */
+/** Saree codes are four-digit, zero-padded sequential numbers starting at 0001. */
 export function formatSareeSiCode(index: number): string {
-  return `S-0${String(index).padStart(6, "0")}`;
+  return String(index).padStart(4, "0");
 }
