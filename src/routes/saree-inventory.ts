@@ -22,7 +22,7 @@ sareeInventoryRouter.get("/", async (req, res) => {
     prisma.businessRecord.findMany({ where: { kind: "SALES_ENTRY" }, orderBy: { recordDate: "desc" } }),
   ]);
   const salesByCode = new Map<string, Sale>();
-  for (const sale of sales) { const values = valuesOf(sale.values); if (values.sareeCode) salesByCode.set(values.sareeCode, sale); }
+  for (const sale of sales) { const values = valuesOf(sale.values); if (values.sareeCode && values.returned !== "true") salesByCode.set(values.sareeCode, sale); }
   const rows = entries.flatMap((entry) => (entry.lines as Array<Record<string, unknown>>).map((line) => {
     const sareeCode = typeof line.siCode === "string" ? line.siCode : "";
     const sale = salesByCode.get(sareeCode); const values = sale ? valuesOf(sale.values) : {};

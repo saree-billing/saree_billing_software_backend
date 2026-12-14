@@ -15,6 +15,7 @@ const posSaleSchema = z.object({
   date: z.iso.date(), customerName: z.string().trim().min(1).max(200), creditDays: z.string().regex(/^\d{1,4}$/),
   lines: z.array(z.object({ sareeCode: z.string().regex(/^\d{4}$/), price: z.string().regex(/^\d{1,10}(\.\d{1,2})?$/), qty: z.string().regex(/^[1-9]\d{0,8}$/), discountPercent: z.string().regex(/^\d{1,3}(\.\d{1,2})?$/), taxPercent: z.string().regex(/^\d{1,3}(\.\d{1,2})?$/) })).min(1).max(100),
 });
+const returnSchema = z.object({ saleRecordIds: z.array(z.uuid()).min(1).max(100), reason: z.string().trim().max(1000).optional().default("") });
 
 const companyMap = {
   "sp-arul-baalaji-silks": "SP_ARUL_BAALAJI_SILKS",
@@ -45,10 +46,28 @@ async function validateSale(values: Record<string, string>, exceptId?: string) {
   const entries = await prisma.sareeEntry.findMany({ select: { lines: true } });
   if (!entries.some((entry) => (entry.lines as Array<Record<string, unknown>>).some((line) => line.siCode === sareeCode))) throw validationError([{ field: "sareeCode", message: "This Saree Code is not available in Saree Entry." }]);
   const sales = await prisma.businessRecord.findMany({ where: { kind: "SALES_ENTRY", ...(exceptId ? { NOT: { uuid: exceptId } } : {}) }, select: { values: true } });
-  if (sales.some((sale) => recordValues(sale.values).sareeCode === sareeCode)) throw validationError([{ field: "sareeCode", message: "This saree has already been billed." }]);
+  if (sales.some((sale) => recordValues(sale.values).sareeCode === sareeCode && recordValues(sale.values).returned !== "true")) throw validationError([{ field: "sareeCode", message: "This saree has already been billed." }]);
 }
 
 export const businessRecordsRouter = Router();
+
+businessRecordsRouter.get("/:company/return-credit-debit-note/lookup", async (req, res) => {
+  companySchema.parse(req.params.company ?? ""); const query = typeof req.query.query === "string" ? req.query.query.trim() : "";
+  if (!query) throw validationError([{ field: "query", message: "Enter a Saree Code or Invoice Number." }]);
+  const sales = await prisma.businessRecord.findMany({ where: { kind: "SALES_ENTRY" }, orderBy: { recordDate: "desc" } }); const active = sales.filter((sale) => recordValues(sale.values).returned !== "true");
+  let matches = active.filter((sale) => { const values = recordValues(sale.values); return values.sareeCode === query || (values.invoiceNo ?? "").toLowerCase() === query.toLowerCase(); });
+  const codeMatch = matches.find((sale) => recordValues(sale.values).sareeCode === query);
+  if (codeMatch) { const values = recordValues(codeMatch.values); matches = active.filter((sale) => sale.company === codeMatch.company && recordValues(sale.values).invoiceNo === values.invoiceNo); }
+  res.json({ data: matches.map((sale) => ({ id: sale.uuid, date: sale.recordDate.toISOString().slice(0, 10), company: sale.company === "SP_ARUL_BAALAJI_SILKS" ? "S P Arul Baalaji Silks" : "Sri Laxmi Traders", values: recordValues(sale.values) })) });
+});
+
+businessRecordsRouter.post("/:company/return-credit-debit-note/return", async (req, res) => {
+  const returnCompanyKey = companySchema.parse(req.params.company ?? ""); const returnCompany = companyMap[returnCompanyKey]; const input = returnSchema.parse(req.body); const actor = getActorId(req);
+  const originalSales = await prisma.businessRecord.findMany({ where: { uuid: { in: input.saleRecordIds }, kind: "SALES_ENTRY" } });
+  if (originalSales.length !== input.saleRecordIds.length || originalSales.some((sale) => recordValues(sale.values).returned === "true")) throw validationError([{ field: "saleRecordIds", message: "One or more selected sarees have already been returned or are unavailable." }]);
+  const returns = await prisma.$transaction((tx) => Promise.all(originalSales.map(async (sale) => { const original = recordValues(sale.values); await tx.businessRecord.update({ where: { uuid: sale.uuid }, data: { values: { ...original, returned: "true", returnedAt: new Date().toISOString() }, rowUpdatedUserId: actor } }); return tx.businessRecord.create({ data: { company: returnCompany, kind: "RETURN_CREDIT_DEBIT_NOTE", recordDate: new Date(), values: { ...original, originalSaleId: sale.uuid, originalCompany: sale.company, returnReason: input.reason, returnStatus: "RETURNED" }, rowCreatedUserId: actor, rowUpdatedUserId: actor } }); })));
+  res.status(201).json({ data: returns.map(serialize) });
+});
 
 businessRecordsRouter.get("/:company/sales-entry/next-invoice-number", async (req, res) => {
   const company = companySchema.parse(req.params.company ?? "");
@@ -64,7 +83,7 @@ businessRecordsRouter.get("/:company/sales-entry/check/:sareeCode", async (req, 
   const entry = entries.find((row) => (row.lines as Array<Record<string, unknown>>).some((line) => line.siCode === sareeCode));
   if (!entry) return res.json({ data: { sareeCode, available: false, reason: "This Saree Code was not found in Saree Entry." } });
   const sales = await prisma.businessRecord.findMany({ where: { kind: "SALES_ENTRY" }, select: { company: true, values: true } });
-  const sale = sales.find((row) => recordValues(row.values).sareeCode === sareeCode);
+  const sale = sales.find((row) => recordValues(row.values).sareeCode === sareeCode && recordValues(row.values).returned !== "true");
   if (sale) return res.json({ data: { sareeCode, available: false, reason: `This saree is already billed under ${sale.company === "SP_ARUL_BAALAJI_SILKS" ? "S P Arul Baalaji Silks" : "Sri Laxmi Traders"}.` } });
   const line = (entry.lines as Array<Record<string, unknown>>).find((row) => row.siCode === sareeCode) ?? {};
   res.json({ data: { sareeCode, available: true, description: typeof line.description === "string" ? line.description : "", qty: typeof line.qty === "string" ? line.qty : "1", weaverName: entry.weaver.name } });
@@ -75,7 +94,7 @@ businessRecordsRouter.post("/:company/sales-entry/pos", async (req, res) => {
   const codes = input.lines.map((line) => line.sareeCode);
   if (new Set(codes).size !== codes.length) throw validationError([{ field: "lines", message: "The same Saree Code cannot be added twice." }]);
   const [entries, priorSales] = await Promise.all([prisma.sareeEntry.findMany({ select: { lines: true } }), prisma.businessRecord.findMany({ where: { kind: "SALES_ENTRY" }, select: { values: true } })]);
-  const existingCodes = new Set(entries.flatMap((entry) => (entry.lines as Array<Record<string, unknown>>).map((line) => line.siCode)).filter((code): code is string => typeof code === "string")); const soldCodes = new Set(priorSales.map((sale) => recordValues(sale.values).sareeCode));
+  const existingCodes = new Set(entries.flatMap((entry) => (entry.lines as Array<Record<string, unknown>>).map((line) => line.siCode)).filter((code): code is string => typeof code === "string")); const soldCodes = new Set(priorSales.filter((sale) => recordValues(sale.values).returned !== "true").map((sale) => recordValues(sale.values).sareeCode));
   const invalid = codes.find((code) => !existingCodes.has(code) || soldCodes.has(code));
   if (invalid) throw validationError([{ field: "sareeCode", message: `Saree Code ${invalid} is unavailable. Check it again and remove it from the bill.` }]);
   const records = await prisma.$transaction(async (tx) => {
