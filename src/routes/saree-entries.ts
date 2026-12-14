@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
 import { isUuid } from "../lib/ids.js";
-import { notFound } from "../lib/errors.js";
+import { notFound, validationError } from "../lib/errors.js";
 import { allocateSequenceRange, formatSareeSiCode } from "../lib/sequences.js";
 import { getActorId } from "../middleware/auth.js";
 
@@ -23,7 +23,7 @@ sareeEntriesRouter.get("/next-si-code", async (_req, res) => {
     where: { key: "SAREE_SI" },
     select: { nextValue: true },
   });
-  const nextValue = counter ? Number(counter.nextValue) : 2500;
+  const nextValue = counter ? Number(counter.nextValue) : 1;
   res.json({ data: { siCode: formatSareeSiCode(nextValue) } });
 });
 sareeEntriesRouter.get("/:id", async (req, res) => {
@@ -68,6 +68,11 @@ sareeEntriesRouter.post("/", async (req, res) => {
 sareeEntriesRouter.delete("/:id", async (req, res) => {
   const id = req.params.id ?? "";
   if (!isUuid(id)) throw notFound("Saree entry not found.");
+  const entry = await prisma.sareeEntry.findUnique({ where: { uuid: id }, select: { lines: true } });
+  if (!entry) throw notFound("Saree entry not found.");
+  const codes = (entry.lines as Array<Record<string, unknown>>).map((line) => line.siCode).filter((code): code is string => typeof code === "string");
+  const sales = await prisma.businessRecord.findMany({ where: { kind: "SALES_ENTRY" }, select: { values: true } });
+  if (sales.some((sale) => { const values = sale.values as Record<string, unknown>; return typeof values.sareeCode === "string" && codes.includes(values.sareeCode); })) throw validationError([{ field: "sareeCode", message: "A billed saree cannot be removed. Remove its sales entry first." }]);
   const result = await prisma.sareeEntry.deleteMany({ where: { uuid: id } });
   if (!result.count) throw notFound("Saree entry not found.");
   res.status(204).end();
