@@ -10,6 +10,10 @@ const inputSchema = z.object({
   date: z.iso.date(),
   values: z.record(z.string().max(80), z.string().max(4000)),
 });
+const posSaleSchema = z.object({
+  date: z.iso.date(), customerName: z.string().trim().min(1).max(200), invoiceNo: z.string().trim().min(1).max(100), creditDays: z.string().regex(/^\d{1,4}$/),
+  lines: z.array(z.object({ sareeCode: z.string().regex(/^\d{4}$/), price: z.string().regex(/^\d{1,10}(\.\d{1,2})?$/), qty: z.string().regex(/^[1-9]\d{0,8}$/), discountPercent: z.string().regex(/^\d{1,3}(\.\d{1,2})?$/), taxPercent: z.string().regex(/^\d{1,3}(\.\d{1,2})?$/) })).min(1).max(100),
+});
 
 const companyMap = {
   "sp-arul-baalaji-silks": "SP_ARUL_BAALAJI_SILKS",
@@ -43,6 +47,32 @@ async function validateSale(values: Record<string, string>, exceptId?: string) {
 }
 
 export const businessRecordsRouter = Router();
+
+businessRecordsRouter.get("/:company/sales-entry/check/:sareeCode", async (req, res) => {
+  companySchema.parse(req.params.company ?? "");
+  const sareeCode = req.params.sareeCode ?? "";
+  if (!/^\d{4}$/.test(sareeCode)) throw validationError([{ field: "sareeCode", message: "Enter a valid four-digit Saree Code." }]);
+  const entries = await prisma.sareeEntry.findMany({ include: { weaver: { select: { name: true } } } });
+  const entry = entries.find((row) => (row.lines as Array<Record<string, unknown>>).some((line) => line.siCode === sareeCode));
+  if (!entry) return res.json({ data: { sareeCode, available: false, reason: "This Saree Code was not found in Saree Entry." } });
+  const sales = await prisma.businessRecord.findMany({ where: { kind: "SALES_ENTRY" }, select: { company: true, values: true } });
+  const sale = sales.find((row) => recordValues(row.values).sareeCode === sareeCode);
+  if (sale) return res.json({ data: { sareeCode, available: false, reason: `This saree is already billed under ${sale.company === "SP_ARUL_BAALAJI_SILKS" ? "S P Arul Baalaji Silks" : "Sri Laxmi Traders"}.` } });
+  const line = (entry.lines as Array<Record<string, unknown>>).find((row) => row.siCode === sareeCode) ?? {};
+  res.json({ data: { sareeCode, available: true, description: typeof line.description === "string" ? line.description : "", qty: typeof line.qty === "string" ? line.qty : "1", weaverName: entry.weaver.name } });
+});
+
+businessRecordsRouter.post("/:company/sales-entry/pos", async (req, res) => {
+  const companyKey = companySchema.parse(req.params.company ?? ""); const company = companyMap[companyKey]; const input = posSaleSchema.parse(req.body); const actor = getActorId(req);
+  const codes = input.lines.map((line) => line.sareeCode);
+  if (new Set(codes).size !== codes.length) throw validationError([{ field: "lines", message: "The same Saree Code cannot be added twice." }]);
+  const [entries, priorSales] = await Promise.all([prisma.sareeEntry.findMany({ select: { lines: true } }), prisma.businessRecord.findMany({ where: { kind: "SALES_ENTRY" }, select: { values: true } })]);
+  const existingCodes = new Set(entries.flatMap((entry) => (entry.lines as Array<Record<string, unknown>>).map((line) => line.siCode)).filter((code): code is string => typeof code === "string")); const soldCodes = new Set(priorSales.map((sale) => recordValues(sale.values).sareeCode));
+  const invalid = codes.find((code) => !existingCodes.has(code) || soldCodes.has(code));
+  if (invalid) throw validationError([{ field: "sareeCode", message: `Saree Code ${invalid} is unavailable. Check it again and remove it from the bill.` }]);
+  const records = await prisma.$transaction((tx) => Promise.all(input.lines.map((line) => tx.businessRecord.create({ data: { company, kind: "SALES_ENTRY", recordDate: new Date(`${input.date}T00:00:00Z`), values: { customerName: input.customerName, invoiceNo: input.invoiceNo, creditDays: input.creditDays, sareeCode: line.sareeCode, price: line.price, qty: line.qty, discountPercent: line.discountPercent, taxPercent: line.taxPercent }, rowCreatedUserId: actor, rowUpdatedUserId: actor } }))));
+  res.status(201).json({ data: records.map(serialize) });
+});
 
 businessRecordsRouter.get("/:company/:kind", async (req, res) => {
   const { company, kind } = scope(req.params);
