@@ -6,7 +6,9 @@ export type SequenceKey =
   | "INVENTORY"
   | "INVOICE_ACCOUNT_1"
   | "INVOICE_ACCOUNT_2"
-  | "SAREE_SI";
+  | "SAREE_SI"
+  | "SALES_INVOICE_SP_ARUL_BAALAJI"
+  | "SALES_INVOICE_SRI_LAXMI";
 
 /**
  * Atomically reserves a contiguous range of values inside a transaction.

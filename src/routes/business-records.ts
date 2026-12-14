@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
 import { getActorId } from "../middleware/auth.js";
 import { notFound, validationError } from "../lib/errors.js";
+import { allocateSequence } from "../lib/sequences.js";
 
 const companySchema = z.enum(["sp-arul-baalaji-silks", "sri-laxmi-traders"]);
 const kindSchema = z.enum(["raw-material-purchase", "third-party-purchase", "weaver-sarees", "sales-entry", "return-credit-debit-note", "stock-barcode"]);
@@ -11,7 +12,7 @@ const inputSchema = z.object({
   values: z.record(z.string().max(80), z.string().max(4000)),
 });
 const posSaleSchema = z.object({
-  date: z.iso.date(), customerName: z.string().trim().min(1).max(200), invoiceNo: z.string().trim().min(1).max(100), creditDays: z.string().regex(/^\d{1,4}$/),
+  date: z.iso.date(), customerName: z.string().trim().min(1).max(200), creditDays: z.string().regex(/^\d{1,4}$/),
   lines: z.array(z.object({ sareeCode: z.string().regex(/^\d{4}$/), price: z.string().regex(/^\d{1,10}(\.\d{1,2})?$/), qty: z.string().regex(/^[1-9]\d{0,8}$/), discountPercent: z.string().regex(/^\d{1,3}(\.\d{1,2})?$/), taxPercent: z.string().regex(/^\d{1,3}(\.\d{1,2})?$/) })).min(1).max(100),
 });
 
@@ -37,6 +38,7 @@ function serialize(record: { uuid: string; recordDate: Date; values: unknown; ro
   return { id: record.uuid, date: record.recordDate.toISOString().slice(0, 10), values: record.values, createdAt: record.rowCreatedTime.toISOString() };
 }
 function recordValues(value: unknown): Record<string, string> { return typeof value === "object" && value !== null ? value as Record<string, string> : {}; }
+function salesInvoiceKey(company: keyof typeof companyMap) { return company === "sp-arul-baalaji-silks" ? "SALES_INVOICE_SP_ARUL_BAALAJI" as const : "SALES_INVOICE_SRI_LAXMI" as const; }
 async function validateSale(values: Record<string, string>, exceptId?: string) {
   const sareeCode = values.sareeCode?.trim() ?? "";
   if (!/^\d{4}$/.test(sareeCode)) throw validationError([{ field: "sareeCode", message: "Select a valid four-digit Saree Code." }]);
@@ -47,6 +49,12 @@ async function validateSale(values: Record<string, string>, exceptId?: string) {
 }
 
 export const businessRecordsRouter = Router();
+
+businessRecordsRouter.get("/:company/sales-entry/next-invoice-number", async (req, res) => {
+  const company = companySchema.parse(req.params.company ?? "");
+  const counter = await prisma.sequenceCounter.findUnique({ where: { key: salesInvoiceKey(company) }, select: { nextValue: true } });
+  res.json({ data: { invoiceNo: String(counter ? Number(counter.nextValue) : 1).padStart(4, "0") } });
+});
 
 businessRecordsRouter.get("/:company/sales-entry/check/:sareeCode", async (req, res) => {
   companySchema.parse(req.params.company ?? "");
@@ -70,7 +78,10 @@ businessRecordsRouter.post("/:company/sales-entry/pos", async (req, res) => {
   const existingCodes = new Set(entries.flatMap((entry) => (entry.lines as Array<Record<string, unknown>>).map((line) => line.siCode)).filter((code): code is string => typeof code === "string")); const soldCodes = new Set(priorSales.map((sale) => recordValues(sale.values).sareeCode));
   const invalid = codes.find((code) => !existingCodes.has(code) || soldCodes.has(code));
   if (invalid) throw validationError([{ field: "sareeCode", message: `Saree Code ${invalid} is unavailable. Check it again and remove it from the bill.` }]);
-  const records = await prisma.$transaction((tx) => Promise.all(input.lines.map((line) => tx.businessRecord.create({ data: { company, kind: "SALES_ENTRY", recordDate: new Date(`${input.date}T00:00:00Z`), values: { customerName: input.customerName, invoiceNo: input.invoiceNo, creditDays: input.creditDays, sareeCode: line.sareeCode, price: line.price, qty: line.qty, discountPercent: line.discountPercent, taxPercent: line.taxPercent }, rowCreatedUserId: actor, rowUpdatedUserId: actor } }))));
+  const records = await prisma.$transaction(async (tx) => {
+    const invoiceNo = String(await allocateSequence(tx, salesInvoiceKey(companyKey), actor)).padStart(4, "0");
+    return Promise.all(input.lines.map((line) => tx.businessRecord.create({ data: { company, kind: "SALES_ENTRY", recordDate: new Date(`${input.date}T00:00:00Z`), values: { customerName: input.customerName, invoiceNo, creditDays: input.creditDays, sareeCode: line.sareeCode, price: line.price, qty: line.qty, discountPercent: line.discountPercent, taxPercent: line.taxPercent }, rowCreatedUserId: actor, rowUpdatedUserId: actor } })));
+  });
   res.status(201).json({ data: records.map(serialize) });
 });
 
