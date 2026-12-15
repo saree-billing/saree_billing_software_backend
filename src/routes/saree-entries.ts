@@ -31,13 +31,25 @@ sareeEntriesRouter.get("/:id", async (req, res) => {
   if (!isUuid(id)) throw notFound("Saree entry not found.");
   const entry = await prisma.sareeEntry.findUnique({ where: { uuid: id }, include: { weaver: { select: { name: true } } } });
   if (!entry) throw notFound("Saree entry not found.");
-  const lines = (entry.lines as Array<Record<string, unknown>>).map((line) => ({
+  const lines: Array<Record<string, unknown>> = (entry.lines as Array<Record<string, unknown>>).map((line) => ({
     ...line,
     description: typeof line.description === "string"
       ? line.description
       : [line.brandName, line.itemName].filter((value): value is string => typeof value === "string" && value.length > 0).join(" "),
   }));
-  res.json({ data: { ...serialize(entry), lines } });
+  const codes = lines.map((line) => typeof line.siCode === "string" ? line.siCode : "").filter(Boolean);
+  const activityRecords = await prisma.businessRecord.findMany({ where: { kind: { in: ["SALES_ENTRY", "RETURN_CREDIT_DEBIT_NOTE"] } }, orderBy: { rowCreatedTime: "asc" } });
+  const activityLog = activityRecords.flatMap((record) => {
+    const values = record.values as Record<string, unknown>;
+    if (typeof values.sareeCode !== "string" || !codes.includes(values.sareeCode)) return [];
+    const isSale = record.kind === "SALES_ENTRY"; const company = record.company === "SP_ARUL_BAALAJI_SILKS" ? "S P Arul Baalaji Silks" : "Sri Laxmi Traders";
+    return [{ sareeCode: values.sareeCode, event: isSale ? "SOLD" : "RETURNED", date: record.recordDate.toISOString().slice(0, 10), time: record.rowCreatedTime.toISOString(), company, invoiceNo: typeof values.invoiceNo === "string" ? values.invoiceNo : "—", customerName: typeof values.customerName === "string" ? values.customerName : "—", price: typeof values.price === "string" ? values.price : "", reason: typeof values.returnReason === "string" ? values.returnReason : "", returned: values.returned === "true" }];
+  });
+  const inventory = lines.map((line) => {
+    const sareeCode = typeof line.siCode === "string" ? line.siCode : ""; const activeSale = [...activityRecords].reverse().find((record) => { const values = record.values as Record<string, unknown>; return record.kind === "SALES_ENTRY" && values.sareeCode === sareeCode && values.returned !== "true"; }); const values = activeSale?.values as Record<string, unknown> | undefined;
+    return { sareeCode, date: entry.entryDate.toISOString().slice(0, 10), weaverName: entry.weaver.name, description: typeof line.description === "string" ? line.description : "", qty: typeof line.qty === "string" ? line.qty : "1", status: activeSale ? "SOLD" : "AVAILABLE", price: typeof values?.price === "string" ? values.price : "", customerName: typeof values?.customerName === "string" ? values.customerName : "", billedCompany: activeSale ? (activeSale.company === "SP_ARUL_BAALAJI_SILKS" ? "S P Arul Baalaji Silks" : "Sri Laxmi Traders") : "", billNo: typeof values?.invoiceNo === "string" ? values.invoiceNo : "" };
+  });
+  res.json({ data: { ...serialize(entry), lines, inventory, activityLog } });
 });
 sareeEntriesRouter.post("/", async (req, res) => {
   const input = schema.parse(req.body);
