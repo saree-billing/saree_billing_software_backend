@@ -16,7 +16,8 @@ function serialize(row: { uuid: string; weaverId: string; entryDate: Date; lines
 export const sareeEntriesRouter = Router();
 sareeEntriesRouter.get("/", async (_req, res) => {
   const entries = await prisma.sareeEntry.findMany({ include: { weaver: { select: { name: true } } }, orderBy: { rowCreatedTime: "desc" }, take: 1000 });
-  res.json({ data: entries.map(serialize) });
+  const data = entries.map(serialize).sort((a, b) => Number(b.siCodes.split(",")[0]) - Number(a.siCodes.split(",")[0]));
+  res.json({ data });
 });
 sareeEntriesRouter.get("/next-si-code", async (_req, res) => {
   const counter = await prisma.sequenceCounter.findUnique({
