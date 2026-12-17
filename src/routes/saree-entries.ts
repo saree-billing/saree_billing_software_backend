@@ -15,8 +15,10 @@ function serialize(row: { uuid: string; weaverId: string; entryDate: Date; lines
 }
 export const sareeEntriesRouter = Router();
 sareeEntriesRouter.get("/", async (_req, res) => {
-  const entries = await prisma.sareeEntry.findMany({ include: { weaver: { select: { name: true } } }, orderBy: { rowCreatedTime: "desc" }, take: 1000 });
-  const data = entries.map(serialize).sort((a, b) => Number(b.siCodes.split(",")[0]) - Number(a.siCodes.split(",")[0]));
+  const [entries, sales] = await Promise.all([prisma.sareeEntry.findMany({ include: { weaver: { select: { name: true } } }, orderBy: { rowCreatedTime: "desc" }, take: 1000 }), prisma.businessRecord.findMany({ where: { kind: "SALES_ENTRY" }, select: { company: true, values: true } })]);
+  const salesByCode = new Map<string, { company: string; values: Record<string, unknown> }>();
+  for (const sale of sales) { const values = sale.values as Record<string, unknown>; if (typeof values.sareeCode === "string" && values.returned !== "true") salesByCode.set(values.sareeCode, { company: sale.company, values }); }
+  const data = entries.map((entry) => { const base = serialize(entry); const sale = salesByCode.get(base.siCodes); return { ...base, status: sale ? "SOLD" : "AVAILABLE", price: typeof sale?.values.price === "string" ? sale.values.price : "", customerName: typeof sale?.values.customerName === "string" ? sale.values.customerName : "", billedCompany: sale ? (sale.company === "SP_ARUL_BAALAJI_SILKS" ? "S P Arul Baalaji Silks" : "Sri Laxmi Traders") : "", billNo: typeof sale?.values.invoiceNo === "string" ? sale.values.invoiceNo : "" }; }).sort((a, b) => Number(b.siCodes.split(",")[0]) - Number(a.siCodes.split(",")[0]));
   res.json({ data });
 });
 sareeEntriesRouter.get("/next-si-code", async (_req, res) => {
