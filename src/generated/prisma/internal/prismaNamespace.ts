@@ -399,6 +399,7 @@ type FieldRefInputType<Model, FieldType> = Model extends never ? never : FieldRe
 export const ModelName = {
   MasterRecord: 'MasterRecord',
   BusinessRecord: 'BusinessRecord',
+  CompanyInvoiceProfile: 'CompanyInvoiceProfile',
   SareeEntry: 'SareeEntry',
   AdminUser: 'AdminUser',
   Weaver: 'Weaver',
@@ -423,7 +424,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "masterRecord" | "businessRecord" | "sareeEntry" | "adminUser" | "weaver" | "inventoryItem" | "billingAccount" | "bill" | "billItem" | "businessProfile" | "sequenceCounter"
+    modelProps: "masterRecord" | "businessRecord" | "companyInvoiceProfile" | "sareeEntry" | "adminUser" | "weaver" | "inventoryItem" | "billingAccount" | "bill" | "billItem" | "businessProfile" | "sequenceCounter"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -572,6 +573,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         count: {
           args: Prisma.BusinessRecordCountArgs<ExtArgs>
           result: runtime.Types.Utils.Optional<Prisma.BusinessRecordCountAggregateOutputType> | number
+        }
+      }
+    }
+    CompanyInvoiceProfile: {
+      payload: Prisma.$CompanyInvoiceProfilePayload<ExtArgs>
+      fields: Prisma.CompanyInvoiceProfileFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.CompanyInvoiceProfileFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CompanyInvoiceProfilePayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.CompanyInvoiceProfileFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CompanyInvoiceProfilePayload>
+        }
+        findFirst: {
+          args: Prisma.CompanyInvoiceProfileFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CompanyInvoiceProfilePayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.CompanyInvoiceProfileFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CompanyInvoiceProfilePayload>
+        }
+        findMany: {
+          args: Prisma.CompanyInvoiceProfileFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CompanyInvoiceProfilePayload>[]
+        }
+        create: {
+          args: Prisma.CompanyInvoiceProfileCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CompanyInvoiceProfilePayload>
+        }
+        createMany: {
+          args: Prisma.CompanyInvoiceProfileCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.CompanyInvoiceProfileCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CompanyInvoiceProfilePayload>[]
+        }
+        delete: {
+          args: Prisma.CompanyInvoiceProfileDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CompanyInvoiceProfilePayload>
+        }
+        update: {
+          args: Prisma.CompanyInvoiceProfileUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CompanyInvoiceProfilePayload>
+        }
+        deleteMany: {
+          args: Prisma.CompanyInvoiceProfileDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.CompanyInvoiceProfileUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.CompanyInvoiceProfileUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CompanyInvoiceProfilePayload>[]
+        }
+        upsert: {
+          args: Prisma.CompanyInvoiceProfileUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CompanyInvoiceProfilePayload>
+        }
+        aggregate: {
+          args: Prisma.CompanyInvoiceProfileAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateCompanyInvoiceProfile>
+        }
+        groupBy: {
+          args: Prisma.CompanyInvoiceProfileGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.CompanyInvoiceProfileGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.CompanyInvoiceProfileCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.CompanyInvoiceProfileCountAggregateOutputType> | number
         }
       }
     }
@@ -1309,6 +1384,19 @@ export const BusinessRecordScalarFieldEnum = {
 export type BusinessRecordScalarFieldEnum = (typeof BusinessRecordScalarFieldEnum)[keyof typeof BusinessRecordScalarFieldEnum]
 
 
+export const CompanyInvoiceProfileScalarFieldEnum = {
+  uuid: 'uuid',
+  company: 'company',
+  values: 'values',
+  rowCreatedUserId: 'rowCreatedUserId',
+  rowCreatedTime: 'rowCreatedTime',
+  rowUpdatedUserId: 'rowUpdatedUserId',
+  rowUpdatedTime: 'rowUpdatedTime'
+} as const
+
+export type CompanyInvoiceProfileScalarFieldEnum = (typeof CompanyInvoiceProfileScalarFieldEnum)[keyof typeof CompanyInvoiceProfileScalarFieldEnum]
+
+
 export const SareeEntryScalarFieldEnum = {
   uuid: 'uuid',
   weaverId: 'weaverId',
@@ -1877,6 +1965,7 @@ export type PrismaClientOptions = PrismaClientOptionsWithAccelerateUrl | PrismaC
 export type GlobalOmitConfig = {
   masterRecord?: Prisma.MasterRecordOmit
   businessRecord?: Prisma.BusinessRecordOmit
+  companyInvoiceProfile?: Prisma.CompanyInvoiceProfileOmit
   sareeEntry?: Prisma.SareeEntryOmit
   adminUser?: Prisma.AdminUserOmit
   weaver?: Prisma.WeaverOmit

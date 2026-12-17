@@ -54,6 +54,11 @@ export type MasterRecord = Prisma.MasterRecordModel
  */
 export type BusinessRecord = Prisma.BusinessRecordModel
 /**
+ * Model CompanyInvoiceProfile
+ * Per-company invoice header, bank and signature details used by POS invoice printing.
+ */
+export type CompanyInvoiceProfile = Prisma.CompanyInvoiceProfileModel
+/**
  * Model SareeEntry
  * 
  */

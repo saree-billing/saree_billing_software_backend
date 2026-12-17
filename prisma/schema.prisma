@@ -85,6 +85,19 @@ model BusinessRecord {
   @@map("business_records")
 }
 
+/// Per-company invoice header, bank and signature details used by POS invoice printing.
+model CompanyInvoiceProfile {
+  uuid       String       @id @default(uuid()) @db.Uuid
+  company    BusinessUnit @unique
+  values     Json         @default("{}")
+  rowCreatedUserId String? @db.Uuid @map("row_created_user")
+  rowCreatedTime DateTime @default(now()) @db.Timestamptz(6) @map("row_created_time")
+  rowUpdatedUserId String? @db.Uuid @map("row_updated_user")
+  rowUpdatedTime DateTime @updatedAt @db.Timestamptz(6) @map("row_updated_time")
+
+  @@map("company_invoice_profiles")
+}
+
 model SareeEntry {
   uuid             String   @id @default(uuid()) @db.Uuid
   weaverId         String   @db.Uuid
