@@ -73,7 +73,7 @@ businessRecordsRouter.post("/:company/return-credit-debit-note/return", async (r
 businessRecordsRouter.get("/:company/sales-entry/next-invoice-number", async (req, res) => {
   const company = companySchema.parse(req.params.company ?? "");
   const counter = await prisma.sequenceCounter.findUnique({ where: { key: salesInvoiceKey(company) }, select: { nextValue: true } });
-  res.json({ data: { invoiceNo: String(counter ? Number(counter.nextValue) : 1).padStart(4, "0") } });
+  res.json({ data: { invoiceNo: String(counter ? Number(counter.nextValue) : 1).padStart(2, "0") } });
 });
 
 businessRecordsRouter.get("/:company/sales-entry/check/:sareeCode", async (req, res) => {
@@ -99,7 +99,7 @@ businessRecordsRouter.post("/:company/sales-entry/pos", async (req, res) => {
   const invalid = codes.find((code) => !existingCodes.has(code) || soldCodes.has(code));
   if (invalid) throw validationError([{ field: "sareeCode", message: `Saree Code ${invalid} is unavailable. Check it again and remove it from the bill.` }]);
   const records = await prisma.$transaction(async (tx) => {
-    const invoiceNo = String(await allocateSequence(tx, salesInvoiceKey(companyKey), actor)).padStart(4, "0");
+    const invoiceNo = String(await allocateSequence(tx, salesInvoiceKey(companyKey), actor)).padStart(2, "0");
     return Promise.all(input.lines.map((line) => tx.businessRecord.create({ data: { company, kind: "SALES_ENTRY", recordDate: new Date(`${input.date}T00:00:00Z`), values: { customerName: input.customerName, invoiceNo, creditDays: input.creditDays, sareeCode: line.sareeCode, price: line.price, qty: line.qty, discountPercent: line.discountPercent, taxPercent: line.taxPercent }, rowCreatedUserId: actor, rowUpdatedUserId: actor } })));
   });
   res.status(201).json({ data: records.map(serialize) });
