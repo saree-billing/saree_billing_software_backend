@@ -53,12 +53,10 @@ export const businessRecordsRouter = Router();
 
 businessRecordsRouter.get("/:company/return-credit-debit-note/lookup", async (req, res) => {
   companySchema.parse(req.params.company ?? ""); const query = typeof req.query.query === "string" ? req.query.query.trim() : "";
-  if (!query) throw validationError([{ field: "query", message: "Enter a Saree Code or Invoice Number." }]);
+  if (!query) throw validationError([{ field: "query", message: "Enter the original Invoice Number." }]);
   const returnCompany = companyMap[companySchema.parse(req.params.company ?? "")];
   const sales = await prisma.businessRecord.findMany({ where: { kind: "SALES_ENTRY", company: returnCompany }, orderBy: { recordDate: "desc" } }); const active = sales.filter((sale) => recordValues(sale.values).returned !== "true");
-  let matches = active.filter((sale) => { const values = recordValues(sale.values); return values.sareeCode === query || (values.invoiceNo ?? "").toLowerCase() === query.toLowerCase(); });
-  const codeMatch = matches.find((sale) => recordValues(sale.values).sareeCode === query);
-  if (codeMatch) { const values = recordValues(codeMatch.values); matches = active.filter((sale) => sale.company === codeMatch.company && recordValues(sale.values).invoiceNo === values.invoiceNo); }
+  const matches = active.filter((sale) => (recordValues(sale.values).invoiceNo ?? "").toLowerCase() === query.toLowerCase());
   res.json({ data: matches.map((sale) => ({ id: sale.uuid, date: sale.recordDate.toISOString().slice(0, 10), company: sale.company === "SP_ARUL_BAALAJI_SILKS" ? "S P Arul Baalaji Silks" : "Sri Laxmi Traders", values: recordValues(sale.values) })) });
 });
 
