@@ -6,7 +6,7 @@ import { notFound, validationError } from "../lib/errors.js";
 import { allocateSequence } from "../lib/sequences.js";
 
 const companySchema = z.enum(["sp-arul-baalaji-silks", "sri-laxmi-traders"]);
-const kindSchema = z.enum(["raw-material-purchase", "third-party-purchase", "weaver-sarees", "sales-entry", "return-credit-debit-note", "stock-barcode"]);
+const kindSchema = z.enum(["raw-material-purchase", "raw-material-purchase-return", "third-party-purchase", "third-party-purchase-return", "weaver-sarees", "sales-entry", "return-credit-debit-note", "stock-barcode"]);
 const inputSchema = z.object({
   date: z.iso.date(),
   values: z.record(z.string().max(80), z.string().max(4000)),
@@ -23,7 +23,9 @@ const companyMap = {
 } as const;
 const kindMap = {
   "raw-material-purchase": "RAW_MATERIAL_PURCHASE",
+  "raw-material-purchase-return": "RAW_MATERIAL_PURCHASE_RETURN",
   "third-party-purchase": "THIRD_PARTY_PURCHASE",
+  "third-party-purchase-return": "THIRD_PARTY_PURCHASE_RETURN",
   "weaver-sarees": "WEAVER_SAREES",
   "sales-entry": "SALES_ENTRY",
   "return-credit-debit-note": "RETURN_CREDIT_DEBIT_NOTE",
