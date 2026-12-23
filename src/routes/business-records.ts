@@ -16,6 +16,8 @@ const posSaleSchema = z.object({
   lines: z.array(z.object({ sareeCode: z.string().regex(/^\d{4}$/), price: z.string().regex(/^\d{1,10}(\.\d{1,2})?$/), qty: z.string().regex(/^[1-9]\d{0,8}$/), discountPercent: z.string().regex(/^\d{1,3}(\.\d{1,2})?$/), taxPercent: z.string().regex(/^\d{1,3}(\.\d{1,2})?$/) })).min(1).max(100),
 });
 const returnSchema = z.object({ saleRecordIds: z.array(z.uuid()).min(1).max(100), reason: z.string().trim().max(1000).optional().default("") });
+const purchaseReturnSchema = z.object({ purchaseRecordIds: z.array(z.uuid()).min(1).max(100), reason: z.string().trim().max(1000).optional().default("") });
+const purchaseReturnKindSchema = z.enum(["raw-material-purchase-return", "third-party-purchase-return"]);
 
 const companyMap = {
   "sp-arul-baalaji-silks": "SP_ARUL_BAALAJI_SILKS",
@@ -52,6 +54,23 @@ async function validateSale(values: Record<string, string>, exceptId?: string) {
 }
 
 export const businessRecordsRouter = Router();
+
+businessRecordsRouter.get("/:company/:returnKind/purchase-lookup", async (req, res) => {
+  const company = companyMap[companySchema.parse(req.params.company ?? "")]; const returnKind = purchaseReturnKindSchema.parse(req.params.returnKind ?? ""); const invoiceNo = typeof req.query.invoiceNo === "string" ? req.query.invoiceNo.trim() : "";
+  if (!invoiceNo) throw validationError([{ field: "invoiceNo", message: "Enter the original Invoice Number." }]);
+  const purchaseKind = returnKind === "raw-material-purchase-return" ? "RAW_MATERIAL_PURCHASE" : "THIRD_PARTY_PURCHASE";
+  const purchases = await prisma.businessRecord.findMany({ where: { company, kind: purchaseKind }, orderBy: { recordDate: "desc" } });
+  res.json({ data: purchases.filter((record) => { const values = recordValues(record.values); return values.returned !== "true" && (values.billNo ?? "").toLowerCase() === invoiceNo.toLowerCase(); }).map(serialize) });
+});
+
+businessRecordsRouter.post("/:company/:returnKind/purchase-return", async (req, res) => {
+  const company = companyMap[companySchema.parse(req.params.company ?? "")]; const returnKindKey = purchaseReturnKindSchema.parse(req.params.returnKind ?? ""); const input = purchaseReturnSchema.parse(req.body); const actor = getActorId(req);
+  const purchaseKind = returnKindKey === "raw-material-purchase-return" ? "RAW_MATERIAL_PURCHASE" : "THIRD_PARTY_PURCHASE"; const returnKind = returnKindKey === "raw-material-purchase-return" ? "RAW_MATERIAL_PURCHASE_RETURN" : "THIRD_PARTY_PURCHASE_RETURN";
+  const purchases = await prisma.businessRecord.findMany({ where: { uuid: { in: input.purchaseRecordIds }, company, kind: purchaseKind } });
+  if (purchases.length !== input.purchaseRecordIds.length || purchases.some((record) => recordValues(record.values).returned === "true")) throw validationError([{ field: "purchaseRecordIds", message: "One or more purchase items are unavailable for return." }]);
+  const returns = await prisma.$transaction((tx) => Promise.all(purchases.map(async (record) => { const original = recordValues(record.values); await tx.businessRecord.update({ where: { uuid: record.uuid }, data: { values: { ...original, returned: "true", returnedAt: new Date().toISOString() }, rowUpdatedUserId: actor } }); return tx.businessRecord.create({ data: { company, kind: returnKind, recordDate: new Date(), values: { ...original, originalPurchaseId: record.uuid, originalBillNo: original.billNo ?? "", returnReason: input.reason, returnStatus: "RETURNED" }, rowCreatedUserId: actor, rowUpdatedUserId: actor } }); })));
+  res.status(201).json({ data: returns.map(serialize) });
+});
 
 businessRecordsRouter.get("/:company/return-credit-debit-note/lookup", async (req, res) => {
   companySchema.parse(req.params.company ?? ""); const query = typeof req.query.query === "string" ? req.query.query.trim() : "";
