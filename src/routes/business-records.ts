@@ -6,7 +6,7 @@ import { notFound, validationError } from "../lib/errors.js";
 import { allocateSequence } from "../lib/sequences.js";
 
 const companySchema = z.enum(["sp-arul-baalaji-silks", "sri-laxmi-traders"]);
-const kindSchema = z.enum(["raw-material-purchase", "raw-material-purchase-return", "third-party-purchase", "third-party-purchase-return", "weaver-sarees", "sales-entry", "return-credit-debit-note", "stock-barcode"]);
+const kindSchema = z.enum(["raw-material-purchase", "raw-material-purchase-return", "third-party-purchase", "third-party-purchase-return", "weaver-sarees", "sales-entry", "return-credit-debit-note", "payment-entry", "stock-barcode"]);
 const inputSchema = z.object({
   date: z.iso.date(),
   values: z.record(z.string().max(80), z.string().max(4000)),
@@ -18,6 +18,7 @@ const posSaleSchema = z.object({
 const returnSchema = z.object({ saleRecordIds: z.array(z.uuid()).min(1).max(100), reason: z.string().trim().max(1000).optional().default("") });
 const purchaseReturnSchema = z.object({ purchaseRecordIds: z.array(z.uuid()).min(1).max(100), reason: z.string().trim().max(1000).optional().default("") });
 const purchaseReturnKindSchema = z.enum(["raw-material-purchase-return", "third-party-purchase-return"]);
+const paymentSchema = z.object({ invoiceNo: z.string().trim().min(1).max(80), date: z.iso.date(), amount: z.string().regex(/^\d{1,10}(\.\d{1,2})?$/), mode: z.string().trim().min(1).max(80), referenceNo: z.string().trim().max(100).default(""), notes: z.string().trim().max(1000).default("") });
 const SAREE_HSN_CODE = "50072010";
 
 const companyMap = {
@@ -32,6 +33,7 @@ const kindMap = {
   "weaver-sarees": "WEAVER_SAREES",
   "sales-entry": "SALES_ENTRY",
   "return-credit-debit-note": "RETURN_CREDIT_DEBIT_NOTE",
+  "payment-entry": "PAYMENT_ENTRY",
   "stock-barcode": "STOCK_BARCODE",
 } as const;
 
@@ -46,7 +48,7 @@ function serialize(record: { uuid: string; recordDate: Date; values: unknown; ro
 function recordValues(value: unknown): Record<string, string> { return typeof value === "object" && value !== null ? value as Record<string, string> : {}; }
 function salesInvoiceKey(company: keyof typeof companyMap) { return company === "sp-arul-baalaji-silks" ? "SALES_INVOICE_SP_ARUL_BAALAJI" as const : "SALES_INVOICE_SRI_LAXMI" as const; }
 function stateCodeFromGstin(gstin: string | undefined) { const code = (gstin ?? "").trim().slice(0, 2); return /^\d{2}$/.test(code) ? code : ""; }
-function amount(value: string) { return Number(value) || 0; }
+function amount(value: string | undefined) { return Number(value) || 0; }
 function money(value: number) { return value.toFixed(2); }
 async function validateSale(values: Record<string, string>, exceptId?: string) {
   const sareeCode = values.sareeCode?.trim() ?? "";
@@ -91,6 +93,16 @@ businessRecordsRouter.post("/:company/return-credit-debit-note/return", async (r
   if (originalSales.length !== input.saleRecordIds.length || originalSales.some((sale) => sale.company !== returnCompany || recordValues(sale.values).returned === "true")) throw validationError([{ field: "saleRecordIds", message: "Returns are allowed only in the original selling company. One or more selected sarees are unavailable." }]);
   const returns = await prisma.$transaction((tx) => Promise.all(originalSales.map(async (sale) => { const original = recordValues(sale.values); await tx.businessRecord.update({ where: { uuid: sale.uuid }, data: { values: { ...original, returned: "true", returnedAt: new Date().toISOString() }, rowUpdatedUserId: actor } }); return tx.businessRecord.create({ data: { company: returnCompany, kind: "RETURN_CREDIT_DEBIT_NOTE", recordDate: new Date(), values: { ...original, originalSaleId: sale.uuid, originalCompany: sale.company, returnReason: input.reason, returnStatus: "RETURNED" }, rowCreatedUserId: actor, rowUpdatedUserId: actor } }); })));
   res.status(201).json({ data: returns.map(serialize) });
+});
+
+businessRecordsRouter.post("/:company/payment-entry", async (req, res) => {
+  const company = companyMap[companySchema.parse(req.params.company ?? "")]; const input = paymentSchema.parse(req.body); const actor = getActorId(req);
+  const sales = await prisma.businessRecord.findMany({ where: { company, kind: "SALES_ENTRY" } }); const invoiceSales = sales.filter((record) => recordValues(record.values).invoiceNo === input.invoiceNo);
+  if (!invoiceSales.length) throw validationError([{ field: "invoiceNo", message: "Invoice Number was not found for this company." }]);
+  const customerName = recordValues(invoiceSales[0]!.values).customerName ?? ""; const invoiceTotal = invoiceSales.reduce((sum, record) => { const v = recordValues(record.values); const base = amount(v.price) * amount(v.qty) * (1 - amount(v.discountPercent) / 100); const hasSplit = v.cgstAmount !== undefined || v.sgstAmount !== undefined || v.igstAmount !== undefined; return sum + base + (hasSplit ? amount(v.cgstAmount) + amount(v.sgstAmount) + amount(v.igstAmount) : base * amount(v.taxPercent) / 100); }, 0);
+  const payments = await prisma.businessRecord.findMany({ where: { company, kind: "PAYMENT_ENTRY" } }); const paid = payments.filter((record) => recordValues(record.values).invoiceNo === input.invoiceNo).reduce((sum, record) => sum + amount(recordValues(record.values).amount), 0); const paymentAmount = amount(input.amount);
+  if (paymentAmount <= 0 || paymentAmount > invoiceTotal - paid + .001) throw validationError([{ field: "amount", message: `Payment cannot exceed the invoice outstanding amount of ${money(Math.max(0, invoiceTotal - paid))}.` }]);
+  const record = await prisma.businessRecord.create({ data: { company, kind: "PAYMENT_ENTRY", recordDate: new Date(`${input.date}T00:00:00Z`), values: { invoiceNo: input.invoiceNo, customerName, amount: money(paymentAmount), mode: input.mode, referenceNo: input.referenceNo, notes: input.notes }, rowCreatedUserId: actor, rowUpdatedUserId: actor } }); res.status(201).json({ data: serialize(record) });
 });
 
 businessRecordsRouter.get("/:company/sales-entry/next-invoice-number", async (req, res) => {
@@ -145,6 +157,7 @@ businessRecordsRouter.get("/:company/:kind", async (req, res) => {
 
 businessRecordsRouter.post("/:company/:kind", async (req, res) => {
   const { company, kind } = scope(req.params);
+  if (kind === "PAYMENT_ENTRY") throw validationError([{ field: "kind", message: "Payments must be recorded through Payment Entry against an invoice." }]);
   const input = inputSchema.parse(req.body);
   if (kind === "SALES_ENTRY") await validateSale(input.values);
   const actor = getActorId(req);
