@@ -18,6 +18,7 @@ const posSaleSchema = z.object({
 const returnSchema = z.object({ saleRecordIds: z.array(z.uuid()).min(1).max(100), reason: z.string().trim().max(1000).optional().default("") });
 const purchaseReturnSchema = z.object({ purchaseRecordIds: z.array(z.uuid()).min(1).max(100), reason: z.string().trim().max(1000).optional().default("") });
 const purchaseReturnKindSchema = z.enum(["raw-material-purchase-return", "third-party-purchase-return"]);
+const SAREE_HSN_CODE = "50072010";
 
 const companyMap = {
   "sp-arul-baalaji-silks": "SP_ARUL_BAALAJI_SILKS",
@@ -44,6 +45,9 @@ function serialize(record: { uuid: string; recordDate: Date; values: unknown; ro
 }
 function recordValues(value: unknown): Record<string, string> { return typeof value === "object" && value !== null ? value as Record<string, string> : {}; }
 function salesInvoiceKey(company: keyof typeof companyMap) { return company === "sp-arul-baalaji-silks" ? "SALES_INVOICE_SP_ARUL_BAALAJI" as const : "SALES_INVOICE_SRI_LAXMI" as const; }
+function stateCodeFromGstin(gstin: string | undefined) { const code = (gstin ?? "").trim().slice(0, 2); return /^\d{2}$/.test(code) ? code : ""; }
+function amount(value: string) { return Number(value) || 0; }
+function money(value: number) { return value.toFixed(2); }
 async function validateSale(values: Record<string, string>, exceptId?: string) {
   const sareeCode = values.sareeCode?.trim() ?? "";
   if (!/^\d{4}$/.test(sareeCode)) throw validationError([{ field: "sareeCode", message: "Select a valid four-digit Saree Code." }]);
@@ -113,13 +117,17 @@ businessRecordsRouter.post("/:company/sales-entry/pos", async (req, res) => {
   const companyKey = companySchema.parse(req.params.company ?? ""); const company = companyMap[companyKey]; const input = posSaleSchema.parse(req.body); const actor = getActorId(req);
   const codes = input.lines.map((line) => line.sareeCode);
   if (new Set(codes).size !== codes.length) throw validationError([{ field: "lines", message: "The same Saree Code cannot be added twice." }]);
-  const [entries, priorSales] = await Promise.all([prisma.sareeEntry.findMany({ select: { lines: true } }), prisma.businessRecord.findMany({ where: { kind: "SALES_ENTRY" }, select: { values: true } })]);
+  const [entries, priorSales, customer, profile] = await Promise.all([prisma.sareeEntry.findMany({ select: { lines: true } }), prisma.businessRecord.findMany({ where: { kind: "SALES_ENTRY" }, select: { values: true } }), prisma.masterRecord.findFirst({ where: { kind: "CUSTOMER", values: { path: ["name"], equals: input.customerName } } }), prisma.companyInvoiceProfile.findUnique({ where: { company } })]);
   const existingCodes = new Set(entries.flatMap((entry) => (entry.lines as Array<Record<string, unknown>>).map((line) => line.siCode)).filter((code): code is string => typeof code === "string")); const soldCodes = new Set(priorSales.filter((sale) => recordValues(sale.values).returned !== "true").map((sale) => recordValues(sale.values).sareeCode));
   const invalid = codes.find((code) => !existingCodes.has(code) || soldCodes.has(code));
   if (invalid) throw validationError([{ field: "sareeCode", message: `Saree Code ${invalid} is unavailable. Check it again and remove it from the bill.` }]);
+  const customerValues = recordValues(customer?.values); const profileValues = recordValues(profile?.values); const customerStateCode = customerValues.stateCode?.trim() || stateCodeFromGstin(customerValues.gstin); const sellerStateCode = profileValues.stateCode?.trim() || stateCodeFromGstin(profileValues.gstin);
+  if (!customerStateCode) throw validationError([{ field: "customerName", message: "The selected customer needs a valid State Code before billing." }]);
+  if (!sellerStateCode) throw validationError([{ field: "company", message: "Configure a valid company GSTIN or State Code in Invoice Settings before billing." }]);
+  const taxType = customerStateCode === sellerStateCode ? "INTRA" : "INTER";
   const records = await prisma.$transaction(async (tx) => {
     const invoiceNo = String(await allocateSequence(tx, salesInvoiceKey(companyKey), actor)).padStart(2, "0");
-    return Promise.all(input.lines.map((line) => tx.businessRecord.create({ data: { company, kind: "SALES_ENTRY", recordDate: new Date(`${input.date}T00:00:00Z`), values: { customerName: input.customerName, invoiceNo, creditDays: input.creditDays, sareeCode: line.sareeCode, price: line.price, qty: line.qty, discountPercent: line.discountPercent, taxPercent: line.taxPercent }, rowCreatedUserId: actor, rowUpdatedUserId: actor } })));
+    return Promise.all(input.lines.map((line) => { const taxable = amount(line.price) * amount(line.qty) * (1 - amount(line.discountPercent) / 100); const cgstAmount = taxType === "INTRA" ? taxable * .025 : 0; const sgstAmount = taxType === "INTRA" ? taxable * .025 : 0; const igstAmount = taxType === "INTER" ? taxable * .05 : 0; return tx.businessRecord.create({ data: { company, kind: "SALES_ENTRY", recordDate: new Date(`${input.date}T00:00:00Z`), values: { customerName: input.customerName, invoiceNo, creditDays: input.creditDays, sareeCode: line.sareeCode, hsnCode: SAREE_HSN_CODE, price: line.price, qty: line.qty, discountPercent: line.discountPercent, taxPercent: "5", taxType, customerStateCode, sellerStateCode, cgstRate: taxType === "INTRA" ? "2.5" : "0", sgstRate: taxType === "INTRA" ? "2.5" : "0", igstRate: taxType === "INTER" ? "5" : "0", cgstAmount: money(cgstAmount), sgstAmount: money(sgstAmount), igstAmount: money(igstAmount) }, rowCreatedUserId: actor, rowUpdatedUserId: actor } }); }));
   });
   res.status(201).json({ data: records.map(serialize) });
 });
