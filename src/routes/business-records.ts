@@ -146,8 +146,8 @@ businessRecordsRouter.post("/:company/:kind", async (req, res) => {
 
 businessRecordsRouter.patch("/:company/:kind/:id", async (req, res) => {
   const { company, kind } = scope(req.params);
+  if (kind === "SALES_ENTRY") throw validationError([{ field: "kind", message: "Saved sales entries cannot be edited. Use Sales Entry Return for a return." }]);
   const input = inputSchema.parse(req.body);
-  if (kind === "SALES_ENTRY") await validateSale(input.values, req.params.id);
   const actor = getActorId(req);
   const result = await prisma.businessRecord.updateMany({
     where: { uuid: req.params.id ?? "", company, kind },
@@ -160,6 +160,7 @@ businessRecordsRouter.patch("/:company/:kind/:id", async (req, res) => {
 
 businessRecordsRouter.delete("/:company/:kind/:id", async (req, res) => {
   const { company, kind } = scope(req.params);
+  if (kind === "SALES_ENTRY") throw validationError([{ field: "kind", message: "Saved sales entries cannot be deleted. Use Sales Entry Return for a return." }]);
   const deleted = await prisma.businessRecord.deleteMany({ where: { uuid: req.params.id ?? "", company, kind } });
   if (!deleted.count) throw notFound("Business record not found.");
   res.status(204).end();
