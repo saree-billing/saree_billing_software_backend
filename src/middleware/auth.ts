@@ -16,7 +16,10 @@ type SessionPayload = jwt.JwtPayload & {
 export function sessionCookieOptions(): CookieOptions {
   return {
     httpOnly: true,
-    sameSite: "lax",
+    // Local Vite runs on localhost while the API is HTTPS, so its session is a
+    // cross-site cookie. Modern browsers require SameSite=None together with
+    // Secure for that production API session.
+    sameSite: env.COOKIE_SECURE ? "none" : "lax",
     secure: env.COOKIE_SECURE,
     maxAge: env.SESSION_TTL_HOURS * 60 * 60 * 1000,
     path: "/",
@@ -26,7 +29,7 @@ export function sessionCookieOptions(): CookieOptions {
 export function clearSessionCookieOptions(): CookieOptions {
   return {
     httpOnly: true,
-    sameSite: "lax",
+    sameSite: env.COOKIE_SECURE ? "none" : "lax",
     secure: env.COOKIE_SECURE,
     path: "/",
   };
