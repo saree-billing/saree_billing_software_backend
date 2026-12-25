@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
+import { isSaleReturned, returnedSaleIds } from "../lib/sales-returns.js";
 
 const querySchema = z.object({
   search: z.string().trim().max(120).optional().default(""),
@@ -9,7 +10,7 @@ const querySchema = z.object({
   customer: z.string().trim().max(200).optional().default(""),
   from: z.iso.date().optional(), to: z.iso.date().optional(),
 });
-type Sale = { company: "SP_ARUL_BAALAJI_SILKS" | "SRI_LAXMI_TRADERS"; recordDate: Date; values: unknown };
+type Sale = { uuid: string; company: "SP_ARUL_BAALAJI_SILKS" | "SRI_LAXMI_TRADERS"; recordDate: Date; values: unknown };
 const valuesOf = (value: unknown): Record<string, string> => typeof value === "object" && value !== null ? value as Record<string, string> : {};
 const companyLabel = (company: Sale["company"]) => company === "SP_ARUL_BAALAJI_SILKS" ? "S P Arul Baalaji Silks" : "Sri Laxmi Traders";
 
@@ -17,12 +18,13 @@ const companyLabel = (company: Sale["company"]) => company === "SP_ARUL_BAALAJI_
 export const sareeInventoryRouter = Router();
 sareeInventoryRouter.get("/", async (req, res) => {
   const query = querySchema.parse(req.query);
-  const [entries, sales] = await Promise.all([
+  const [entries, sales, returnedIds] = await Promise.all([
     prisma.sareeEntry.findMany({ include: { weaver: { select: { name: true } } }, orderBy: { entryDate: "desc" } }),
     prisma.businessRecord.findMany({ where: { kind: "SALES_ENTRY" }, orderBy: { recordDate: "desc" } }),
+    returnedSaleIds(),
   ]);
   const salesByCode = new Map<string, Sale>();
-  for (const sale of sales) { const values = valuesOf(sale.values); if (values.sareeCode && values.returned !== "true") salesByCode.set(values.sareeCode, sale); }
+  for (const sale of sales) { const values = valuesOf(sale.values); if (values.sareeCode && !isSaleReturned(sale, returnedIds)) salesByCode.set(values.sareeCode, sale); }
   const rows = entries.flatMap((entry) => (entry.lines as Array<Record<string, unknown>>).map((line) => {
     const sareeCode = typeof line.siCode === "string" ? line.siCode : "";
     const sale = salesByCode.get(sareeCode); const values = sale ? valuesOf(sale.values) : {};

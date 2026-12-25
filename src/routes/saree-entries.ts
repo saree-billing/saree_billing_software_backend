@@ -4,6 +4,7 @@ import { prisma } from "../lib/prisma.js";
 import { isUuid } from "../lib/ids.js";
 import { notFound, validationError } from "../lib/errors.js";
 import { allocateSequenceRange, formatSareeSiCode } from "../lib/sequences.js";
+import { isSaleReturned, returnedSaleIds } from "../lib/sales-returns.js";
 import { getActorId } from "../middleware/auth.js";
 
 const line = z.object({ id: z.string().max(100), siCode: z.string().max(100), refCode: z.string().max(100), description: z.string().max(500), qty: z.string().regex(/^[1-9]\d{0,8}$/), image: z.object({ name: z.string().max(255), data: z.string().max(700000).regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/) }).nullable() });
@@ -15,9 +16,9 @@ function serialize(row: { uuid: string; weaverId: string; entryDate: Date; lines
 }
 export const sareeEntriesRouter = Router();
 sareeEntriesRouter.get("/", async (_req, res) => {
-  const [entries, sales] = await Promise.all([prisma.sareeEntry.findMany({ include: { weaver: { select: { name: true } } }, orderBy: { rowCreatedTime: "desc" }, take: 1000 }), prisma.businessRecord.findMany({ where: { kind: "SALES_ENTRY" }, select: { company: true, values: true } })]);
+  const [entries, sales, returnedIds] = await Promise.all([prisma.sareeEntry.findMany({ include: { weaver: { select: { name: true } } }, orderBy: { rowCreatedTime: "desc" }, take: 1000 }), prisma.businessRecord.findMany({ where: { kind: "SALES_ENTRY" }, select: { uuid: true, company: true, values: true } }), returnedSaleIds()]);
   const salesByCode = new Map<string, { company: string; values: Record<string, unknown> }>();
-  for (const sale of sales) { const values = sale.values as Record<string, unknown>; if (typeof values.sareeCode === "string" && values.returned !== "true") salesByCode.set(values.sareeCode, { company: sale.company, values }); }
+  for (const sale of sales) { const values = sale.values as Record<string, unknown>; if (typeof values.sareeCode === "string" && !isSaleReturned(sale, returnedIds)) salesByCode.set(values.sareeCode, { company: sale.company, values }); }
   const data = entries.map((entry) => { const base = serialize(entry); const sale = salesByCode.get(base.siCodes); return { ...base, status: sale ? "SOLD" : "AVAILABLE", price: typeof sale?.values.price === "string" ? sale.values.price : "", customerName: typeof sale?.values.customerName === "string" ? sale.values.customerName : "", billedCompany: sale ? (sale.company === "SP_ARUL_BAALAJI_SILKS" ? "S P Arul Baalaji Silks" : "Sri Laxmi Traders") : "", billNo: typeof sale?.values.invoiceNo === "string" ? sale.values.invoiceNo : "" }; }).sort((a, b) => Number(b.siCodes.split(",")[0]) - Number(a.siCodes.split(",")[0]));
   res.json({ data });
 });
@@ -41,15 +42,15 @@ sareeEntriesRouter.get("/:id", async (req, res) => {
       : [line.brandName, line.itemName].filter((value): value is string => typeof value === "string" && value.length > 0).join(" "),
   }));
   const codes = lines.map((line) => typeof line.siCode === "string" ? line.siCode : "").filter(Boolean);
-  const activityRecords = await prisma.businessRecord.findMany({ where: { kind: { in: ["SALES_ENTRY", "RETURN_CREDIT_DEBIT_NOTE"] } }, orderBy: { rowCreatedTime: "asc" } });
+  const [activityRecords, returnedIds] = await Promise.all([prisma.businessRecord.findMany({ where: { kind: { in: ["SALES_ENTRY", "RETURN_CREDIT_DEBIT_NOTE"] } }, orderBy: { rowCreatedTime: "asc" } }), returnedSaleIds()]);
   const activityLog = activityRecords.flatMap((record) => {
     const values = record.values as Record<string, unknown>;
     if (typeof values.sareeCode !== "string" || !codes.includes(values.sareeCode)) return [];
     const isSale = record.kind === "SALES_ENTRY"; const company = record.company === "SP_ARUL_BAALAJI_SILKS" ? "S P Arul Baalaji Silks" : "Sri Laxmi Traders";
-    return [{ sareeCode: values.sareeCode, event: isSale ? "SOLD" : "RETURNED", date: record.recordDate.toISOString().slice(0, 10), time: record.rowCreatedTime.toISOString(), company, invoiceNo: typeof values.invoiceNo === "string" ? values.invoiceNo : "—", customerName: typeof values.customerName === "string" ? values.customerName : "—", price: typeof values.price === "string" ? values.price : "", reason: typeof values.returnReason === "string" ? values.returnReason : "", returned: values.returned === "true" }];
+    return [{ sareeCode: values.sareeCode, event: isSale ? "SOLD" : "RETURNED", date: record.recordDate.toISOString().slice(0, 10), time: record.rowCreatedTime.toISOString(), company, invoiceNo: typeof values.invoiceNo === "string" ? values.invoiceNo : "—", customerName: typeof values.customerName === "string" ? values.customerName : "—", price: typeof values.price === "string" ? values.price : "", reason: typeof values.returnReason === "string" ? values.returnReason : "", returned: isSale ? isSaleReturned(record, returnedIds) : true }];
   });
   const inventory = lines.map((line) => {
-    const sareeCode = typeof line.siCode === "string" ? line.siCode : ""; const activeSale = [...activityRecords].reverse().find((record) => { const values = record.values as Record<string, unknown>; return record.kind === "SALES_ENTRY" && values.sareeCode === sareeCode && values.returned !== "true"; }); const values = activeSale?.values as Record<string, unknown> | undefined;
+    const sareeCode = typeof line.siCode === "string" ? line.siCode : ""; const activeSale = [...activityRecords].reverse().find((record) => { const values = record.values as Record<string, unknown>; return record.kind === "SALES_ENTRY" && values.sareeCode === sareeCode && !isSaleReturned(record, returnedIds); }); const values = activeSale?.values as Record<string, unknown> | undefined;
     return { sareeCode, date: entry.entryDate.toISOString().slice(0, 10), weaverName: entry.weaver.name, description: typeof line.description === "string" ? line.description : "", qty: typeof line.qty === "string" ? line.qty : "1", status: activeSale ? "SOLD" : "AVAILABLE", price: typeof values?.price === "string" ? values.price : "", customerName: typeof values?.customerName === "string" ? values.customerName : "", billedCompany: activeSale ? (activeSale.company === "SP_ARUL_BAALAJI_SILKS" ? "S P Arul Baalaji Silks" : "Sri Laxmi Traders") : "", billNo: typeof values?.invoiceNo === "string" ? values.invoiceNo : "" };
   });
   res.json({ data: { ...serialize(entry), lines, inventory, activityLog } });

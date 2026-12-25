@@ -4,6 +4,7 @@ import { prisma } from "../lib/prisma.js";
 import { getActorId } from "../middleware/auth.js";
 import { notFound, validationError } from "../lib/errors.js";
 import { allocateSequence } from "../lib/sequences.js";
+import { isSaleReturned, returnedSaleIds } from "../lib/sales-returns.js";
 
 const companySchema = z.enum(["sp-arul-baalaji-silks", "sri-laxmi-traders"]);
 const kindSchema = z.enum(["raw-material-purchase", "raw-material-purchase-return", "third-party-purchase", "third-party-purchase-return", "weaver-sarees", "sales-entry", "return-credit-debit-note", "payment-entry", "stock-barcode"]);
@@ -53,10 +54,13 @@ function money(value: number) { return value.toFixed(2); }
 async function validateSale(values: Record<string, string>, exceptId?: string) {
   const sareeCode = values.sareeCode?.trim() ?? "";
   if (!/^\d{4}$/.test(sareeCode)) throw validationError([{ field: "sareeCode", message: "Select a valid four-digit Saree Code." }]);
-  const entries = await prisma.sareeEntry.findMany({ select: { lines: true } });
+  const [entries, sales, returnedIds] = await Promise.all([
+    prisma.sareeEntry.findMany({ select: { lines: true } }),
+    prisma.businessRecord.findMany({ where: { kind: "SALES_ENTRY", ...(exceptId ? { NOT: { uuid: exceptId } } : {}) }, select: { uuid: true, values: true } }),
+    returnedSaleIds(),
+  ]);
   if (!entries.some((entry) => (entry.lines as Array<Record<string, unknown>>).some((line) => line.siCode === sareeCode))) throw validationError([{ field: "sareeCode", message: "This Saree Code is not available in Saree Entry." }]);
-  const sales = await prisma.businessRecord.findMany({ where: { kind: "SALES_ENTRY", ...(exceptId ? { NOT: { uuid: exceptId } } : {}) }, select: { values: true } });
-  if (sales.some((sale) => recordValues(sale.values).sareeCode === sareeCode && recordValues(sale.values).returned !== "true")) throw validationError([{ field: "sareeCode", message: "This saree has already been billed." }]);
+  if (sales.some((sale) => recordValues(sale.values).sareeCode === sareeCode && !isSaleReturned(sale, returnedIds))) throw validationError([{ field: "sareeCode", message: "This saree has already been billed." }]);
 }
 
 export const businessRecordsRouter = Router();
@@ -82,16 +86,29 @@ businessRecordsRouter.get("/:company/return-credit-debit-note/lookup", async (re
   companySchema.parse(req.params.company ?? ""); const query = typeof req.query.query === "string" ? req.query.query.trim() : "";
   if (!query) throw validationError([{ field: "query", message: "Enter the original Invoice Number." }]);
   const returnCompany = companyMap[companySchema.parse(req.params.company ?? "")];
-  const sales = await prisma.businessRecord.findMany({ where: { kind: "SALES_ENTRY", company: returnCompany }, orderBy: { recordDate: "desc" } }); const active = sales.filter((sale) => recordValues(sale.values).returned !== "true");
+  const [sales, returnedIds] = await Promise.all([
+    prisma.businessRecord.findMany({ where: { kind: "SALES_ENTRY", company: returnCompany }, orderBy: { recordDate: "desc" } }),
+    returnedSaleIds(),
+  ]);
+  const active = sales.filter((sale) => !isSaleReturned(sale, returnedIds));
   const matches = active.filter((sale) => (recordValues(sale.values).invoiceNo ?? "").toLowerCase() === query.toLowerCase());
   res.json({ data: matches.map((sale) => ({ id: sale.uuid, date: sale.recordDate.toISOString().slice(0, 10), company: sale.company === "SP_ARUL_BAALAJI_SILKS" ? "S P Arul Baalaji Silks" : "Sri Laxmi Traders", values: recordValues(sale.values) })) });
 });
 
 businessRecordsRouter.post("/:company/return-credit-debit-note/return", async (req, res) => {
   const returnCompanyKey = companySchema.parse(req.params.company ?? ""); const returnCompany = companyMap[returnCompanyKey]; const input = returnSchema.parse(req.body); const actor = getActorId(req);
-  const originalSales = await prisma.businessRecord.findMany({ where: { uuid: { in: input.saleRecordIds }, kind: "SALES_ENTRY" } });
-  if (originalSales.length !== input.saleRecordIds.length || originalSales.some((sale) => sale.company !== returnCompany || recordValues(sale.values).returned === "true")) throw validationError([{ field: "saleRecordIds", message: "Returns are allowed only in the original selling company. One or more selected sarees are unavailable." }]);
-  const returns = await prisma.$transaction((tx) => Promise.all(originalSales.map(async (sale) => { const original = recordValues(sale.values); await tx.businessRecord.update({ where: { uuid: sale.uuid }, data: { values: { ...original, returned: "true", returnedAt: new Date().toISOString() }, rowUpdatedUserId: actor } }); return tx.businessRecord.create({ data: { company: returnCompany, kind: "RETURN_CREDIT_DEBIT_NOTE", recordDate: new Date(), values: { ...original, originalSaleId: sale.uuid, originalCompany: sale.company, returnReason: input.reason, returnStatus: "RETURNED" }, rowCreatedUserId: actor, rowUpdatedUserId: actor } }); })));
+  const [originalSales, returnedIds] = await Promise.all([
+    prisma.businessRecord.findMany({ where: { uuid: { in: input.saleRecordIds }, kind: "SALES_ENTRY" } }),
+    returnedSaleIds(),
+  ]);
+  if (originalSales.length !== input.saleRecordIds.length || originalSales.some((sale) => sale.company !== returnCompany || isSaleReturned(sale, returnedIds))) throw validationError([{ field: "saleRecordIds", message: "Returns are allowed only in the original selling company. One or more selected sarees are unavailable." }]);
+  const returns = await prisma.$transaction((tx) => Promise.all(originalSales.map(async (sale) => {
+    const original = recordValues(sale.values);
+    // Keep the original SALES_ENTRY row untouched: the bill, invoice preview
+    // and sales report must remain exactly as they were generated. The return
+    // is a separate document linked by originalSaleId.
+    return tx.businessRecord.create({ data: { company: returnCompany, kind: "RETURN_CREDIT_DEBIT_NOTE", recordDate: new Date(), values: { ...original, originalSaleId: sale.uuid, originalCompany: sale.company, returnReason: input.reason, returnStatus: "RETURNED" }, rowCreatedUserId: actor, rowUpdatedUserId: actor } });
+  })));
   res.status(201).json({ data: returns.map(serialize) });
 });
 
@@ -118,8 +135,11 @@ businessRecordsRouter.get("/:company/sales-entry/check/:sareeCode", async (req, 
   const entries = await prisma.sareeEntry.findMany({ include: { weaver: { select: { name: true } } } });
   const entry = entries.find((row) => (row.lines as Array<Record<string, unknown>>).some((line) => line.siCode === sareeCode));
   if (!entry) return res.json({ data: { sareeCode, available: false, reason: "This Saree Code was not found in Saree Entry." } });
-  const sales = await prisma.businessRecord.findMany({ where: { kind: "SALES_ENTRY" }, select: { company: true, values: true } });
-  const sale = sales.find((row) => recordValues(row.values).sareeCode === sareeCode && recordValues(row.values).returned !== "true");
+  const [sales, returnedIds] = await Promise.all([
+    prisma.businessRecord.findMany({ where: { kind: "SALES_ENTRY" }, select: { uuid: true, company: true, values: true } }),
+    returnedSaleIds(),
+  ]);
+  const sale = sales.find((row) => recordValues(row.values).sareeCode === sareeCode && !isSaleReturned(row, returnedIds));
   if (sale) return res.json({ data: { sareeCode, available: false, reason: `This saree is already billed under ${sale.company === "SP_ARUL_BAALAJI_SILKS" ? "S P Arul Baalaji Silks" : "Sri Laxmi Traders"}.` } });
   const line = (entry.lines as Array<Record<string, unknown>>).find((row) => row.siCode === sareeCode) ?? {};
   res.json({ data: { sareeCode, available: true, description: typeof line.description === "string" ? line.description : "", qty: typeof line.qty === "string" ? line.qty : "1", weaverName: entry.weaver.name } });
@@ -129,8 +149,8 @@ businessRecordsRouter.post("/:company/sales-entry/pos", async (req, res) => {
   const companyKey = companySchema.parse(req.params.company ?? ""); const company = companyMap[companyKey]; const input = posSaleSchema.parse(req.body); const actor = getActorId(req);
   const codes = input.lines.map((line) => line.sareeCode);
   if (new Set(codes).size !== codes.length) throw validationError([{ field: "lines", message: "The same Saree Code cannot be added twice." }]);
-  const [entries, priorSales, customer, profile] = await Promise.all([prisma.sareeEntry.findMany({ select: { lines: true } }), prisma.businessRecord.findMany({ where: { kind: "SALES_ENTRY" }, select: { values: true } }), prisma.masterRecord.findFirst({ where: { kind: "CUSTOMER", values: { path: ["name"], equals: input.customerName } } }), prisma.companyInvoiceProfile.findUnique({ where: { company } })]);
-  const existingCodes = new Set(entries.flatMap((entry) => (entry.lines as Array<Record<string, unknown>>).map((line) => line.siCode)).filter((code): code is string => typeof code === "string")); const soldCodes = new Set(priorSales.filter((sale) => recordValues(sale.values).returned !== "true").map((sale) => recordValues(sale.values).sareeCode));
+  const [entries, priorSales, customer, profile, returnedIds] = await Promise.all([prisma.sareeEntry.findMany({ select: { lines: true } }), prisma.businessRecord.findMany({ where: { kind: "SALES_ENTRY" }, select: { uuid: true, values: true } }), prisma.masterRecord.findFirst({ where: { kind: "CUSTOMER", values: { path: ["name"], equals: input.customerName } } }), prisma.companyInvoiceProfile.findUnique({ where: { company } }), returnedSaleIds()]);
+  const existingCodes = new Set(entries.flatMap((entry) => (entry.lines as Array<Record<string, unknown>>).map((line) => line.siCode)).filter((code): code is string => typeof code === "string")); const soldCodes = new Set(priorSales.filter((sale) => !isSaleReturned(sale, returnedIds)).map((sale) => recordValues(sale.values).sareeCode));
   const invalid = codes.find((code) => !existingCodes.has(code) || soldCodes.has(code));
   if (invalid) throw validationError([{ field: "sareeCode", message: `Saree Code ${invalid} is unavailable. Check it again and remove it from the bill.` }]);
   const customerValues = recordValues(customer?.values); const profileValues = recordValues(profile?.values); const customerStateCode = customerValues.stateCode?.trim() || stateCodeFromGstin(customerValues.gstin); const sellerStateCode = profileValues.stateCode?.trim() || stateCodeFromGstin(profileValues.gstin);
