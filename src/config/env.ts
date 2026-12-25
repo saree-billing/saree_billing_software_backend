@@ -14,7 +14,7 @@ const envSchema = z.object({
   DATABASE_URL: z.string().min(1),
   JWT_SECRET: z.string().min(16, "JWT_SECRET must be at least 16 characters."),
   SESSION_COOKIE_NAME: z.string().min(1).default("sb_session"),
-  SESSION_TTL_HOURS: z.coerce.number().int().min(1).max(168).default(8),
+  SESSION_TTL_HOURS: z.coerce.number().int().min(1).max(168).default(24),
   COOKIE_SECURE: booleanFromEnv,
   FRONTEND_ORIGIN: z.string().min(1).default("http://localhost:5173"),
   BCRYPT_ROUNDS: z.coerce.number().int().min(4).max(15).default(12),
