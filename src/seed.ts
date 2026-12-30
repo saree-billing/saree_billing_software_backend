@@ -70,6 +70,9 @@ export async function seedDatabase(client: PrismaClient = prisma): Promise<void>
       { key: "SALES_INVOICE_SP_ARUL_BAALAJI", nextValue: 1n },
       { key: "SALES_INVOICE_SRI_LAXMI", nextValue: 1n },
       { key: "SAREE_SI", nextValue: 1n },
+      { key: "THIRD_PARTY_SI", nextValue: 1n },
+      { key: "THIRD_PARTY_BILL_SP_ARUL_BAALAJI", nextValue: 1n },
+      { key: "THIRD_PARTY_BILL_SRI_LAXMI", nextValue: 1n },
     ],
     skipDuplicates: true,
   });

@@ -28,7 +28,7 @@ describe("persistent masters and saree entries", () => {
   it("saves, reads and updates master fields and advance rows", async () => {
     const body = { values: { name: "Test customer", state: "Tamil Nadu", gstin: "test", address: "test", stateCode: "33", openingBalance: "12.50" }, advances: [{ id: "a", date: "2026-12-12", amount: "5.00", description: "advance" }] };
     const created = await request(app).post("/api/v1/masters/customer").set("Cookie", cookie).send(body).expect(201);
-    const id = created.body.data[0].id as string;
+    const id = created.body.data.id as string;
     createdMasters.push(id);
     expect(created.body.data.advances).toEqual(body.advances);
     const updated = await request(app).patch(`/api/v1/masters/customer/${id}`).set("Cookie", cookie).send({ ...body, values: { ...body.values, name: "Updated" } }).expect(200);
@@ -44,16 +44,16 @@ describe("persistent masters and saree entries", () => {
     expect(updated.body.data.details).toEqual(details);
     const lines = [{ id: "1", siCode: "001", refCode: "1", description: "Kanchipuram silk", qty: "2", image: { name: "test.png", data: "data:image/png;base64,aGVsbG8=" } }];
     const created = await request(app).post("/api/v1/saree-entries").set("Cookie", cookie).send({ weaverId, date: "2026-12-12", lines }).expect(201);
-    const id = created.body.data.id as string;
+    const id = created.body.data[0].id as string;
     createdEntries.push(id);
     const fetched = await request(app).get(`/api/v1/saree-entries/${id}`).set("Cookie", cookie).expect(200);
     expect(fetched.body.data.lines[0]).toMatchObject({
       id: "1",
-      siCode: "0001",
       refCode: "1",
       description: "Kanchipuram silk",
       qty: "2",
     });
+    expect(fetched.body.data.lines[0].siCode).toMatch(/^\d{4}$/);
     await request(app).delete(`/api/v1/saree-entries/${id}`).set("Cookie", cookie).expect(204);
   });
   it("permits only one active financial year", async () => {

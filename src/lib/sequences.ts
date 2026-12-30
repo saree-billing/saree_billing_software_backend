@@ -8,7 +8,10 @@ export type SequenceKey =
   | "INVOICE_ACCOUNT_2"
   | "SAREE_SI"
   | "SALES_INVOICE_SP_ARUL_BAALAJI"
-  | "SALES_INVOICE_SRI_LAXMI";
+  | "SALES_INVOICE_SRI_LAXMI"
+  | "THIRD_PARTY_SI"
+  | "THIRD_PARTY_BILL_SP_ARUL_BAALAJI"
+  | "THIRD_PARTY_BILL_SRI_LAXMI";
 
 /**
  * Atomically reserves a contiguous range of values inside a transaction.

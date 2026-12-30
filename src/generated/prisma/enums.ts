@@ -37,7 +37,9 @@ export const MasterKind = {
   CUSTOMER: 'CUSTOMER',
   SUPPLIER: 'SUPPLIER',
   THIRD_PARTY: 'THIRD_PARTY',
-  FINANCIAL_YEAR: 'FINANCIAL_YEAR'
+  FINANCIAL_YEAR: 'FINANCIAL_YEAR',
+  BRAND: 'BRAND',
+  PURCHASE_ITEM: 'PURCHASE_ITEM'
 } as const
 
 export type MasterKind = (typeof MasterKind)[keyof typeof MasterKind]
@@ -60,6 +62,7 @@ export const BusinessRecordKind = {
   SALES_ENTRY: 'SALES_ENTRY',
   RETURN_CREDIT_DEBIT_NOTE: 'RETURN_CREDIT_DEBIT_NOTE',
   PAYMENT_ENTRY: 'PAYMENT_ENTRY',
+  THIRD_PARTY_PAYMENT: 'THIRD_PARTY_PAYMENT',
   STOCK_BARCODE: 'STOCK_BARCODE'
 } as const
 

@@ -3,14 +3,14 @@ import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
 import { getActorId } from "../middleware/auth.js";
 import { notFound, validationError } from "../lib/errors.js";
-import { allocateSequence } from "../lib/sequences.js";
+import { allocateSequence, allocateSequenceRange } from "../lib/sequences.js";
 import { isSaleReturned, returnedSaleIds } from "../lib/sales-returns.js";
 
 const companySchema = z.enum(["sp-arul-baalaji-silks", "sri-laxmi-traders"]);
-const kindSchema = z.enum(["raw-material-purchase", "raw-material-purchase-return", "third-party-purchase", "third-party-purchase-return", "weaver-sarees", "sales-entry", "return-credit-debit-note", "payment-entry", "stock-barcode"]);
+const kindSchema = z.enum(["raw-material-purchase", "raw-material-purchase-return", "third-party-purchase", "third-party-purchase-return", "weaver-sarees", "sales-entry", "return-credit-debit-note", "payment-entry", "third-party-payment", "stock-barcode"]);
 const inputSchema = z.object({
   date: z.iso.date(),
-  values: z.record(z.string().max(80), z.string().max(4000)),
+  values: z.record(z.string().max(80), z.string().max(2_000_000)),
 });
 const posSaleSchema = z.object({
   date: z.iso.date(), customerName: z.string().trim().min(1).max(200), creditDays: z.string().regex(/^\d{1,4}$/),
@@ -18,9 +18,11 @@ const posSaleSchema = z.object({
 });
 const returnSchema = z.object({ saleRecordIds: z.array(z.uuid()).min(1).max(100), reason: z.string().trim().max(1000).optional().default("") });
 const purchaseReturnSchema = z.object({ purchaseRecordIds: z.array(z.uuid()).min(1).max(100), reason: z.string().trim().max(1000).optional().default("") });
+const thirdPartyReturnLinesSchema = z.object({ purchaseId: z.uuid(), lineIndexes: z.array(z.number().int().min(0)).min(1).max(40), reason: z.string().trim().max(1000).default("") });
 const purchaseReturnKindSchema = z.enum(["raw-material-purchase-return", "third-party-purchase-return"]);
 const paymentSchema = z.object({ invoiceNo: z.string().trim().min(1).max(80), date: z.iso.date(), amount: z.string().regex(/^\d{1,10}(\.\d{1,2})?$/), mode: z.string().trim().min(1).max(80), notes: z.string().trim().max(1000).default("") });
 const customerPaymentSchema = z.object({ customerName: z.string().trim().min(1).max(200), date: z.iso.date(), amount: z.string().regex(/^\d{1,10}(\.\d{1,2})?$/), mode: z.string().trim().min(1).max(80), notes: z.string().trim().max(1000).default("") });
+const thirdPartyPaymentSchema = z.object({ purchaseId: z.uuid(), date: z.iso.date(), amount: z.string().regex(/^\d{1,10}(\.\d{1,2})?$/), mode: z.string().trim().min(1).max(80), notes: z.string().trim().max(1000).default("") });
 const SAREE_HSN_CODE = "50072010";
 
 const companyMap = {
@@ -36,6 +38,7 @@ const kindMap = {
   "sales-entry": "SALES_ENTRY",
   "return-credit-debit-note": "RETURN_CREDIT_DEBIT_NOTE",
   "payment-entry": "PAYMENT_ENTRY",
+  "third-party-payment": "THIRD_PARTY_PAYMENT",
   "stock-barcode": "STOCK_BARCODE",
 } as const;
 
@@ -48,10 +51,109 @@ function serialize(record: { uuid: string; recordDate: Date; values: unknown; ro
   return { id: record.uuid, date: record.recordDate.toISOString().slice(0, 10), values: record.values, createdAt: record.rowCreatedTime.toISOString() };
 }
 function recordValues(value: unknown): Record<string, string> { return typeof value === "object" && value !== null ? value as Record<string, string> : {}; }
+function returnedLineIndexes(values: Record<string, string>) { try { const result = JSON.parse(values.returnedLineIndexes ?? "[]"); return Array.isArray(result) ? result.filter((index): index is number => Number.isInteger(index) && index >= 0) : []; } catch { return []; } }
+function purchaseNetTotal(values: Record<string, string>) {
+  const lines = (() => { try { const parsed = JSON.parse(values.lines ?? "[]"); return Array.isArray(parsed) ? parsed as Array<Record<string, unknown>> : []; } catch { return []; } })();
+  const returned = new Set(returnedLineIndexes(values));
+  return lines.length ? lines.reduce((sum, line, index) => sum + (returned.has(index) ? 0 : amount(String(line.netTotal ?? "0"))), 0) : amount(values.total);
+}
 function salesInvoiceKey(company: keyof typeof companyMap) { return company === "sp-arul-baalaji-silks" ? "SALES_INVOICE_SP_ARUL_BAALAJI" as const : "SALES_INVOICE_SRI_LAXMI" as const; }
 function stateCodeFromGstin(gstin: string | undefined) { const code = (gstin ?? "").trim().slice(0, 2); return /^\d{2}$/.test(code) ? code : ""; }
 function amount(value: string | undefined) { return Number(value) || 0; }
 function money(value: number) { return value.toFixed(2); }
+const thirdPartyLineSchema = z.object({
+  siCode: z.string().trim().max(80).default(""), refCode: z.string().max(80).default(""),
+  brand: z.string().max(120).default(""), brandId: z.string().max(50).default(""), item: z.string().trim().min(1).max(200), itemId: z.string().max(50).default(""),
+  hsn: z.string().max(40).default(""), gstRate: z.string().regex(/^\d{1,3}(\.\d{1,2})?$/),
+  price: z.string().regex(/^\d{1,10}(\.\d{1,2})?$/), discount: z.string().regex(/^\d{1,10}(\.\d{1,2})?$/),
+  qty: z.string().regex(/^\d{1,8}(\.\d{1,2})?$/), image: z.string().max(1_400_000).default(""),
+  taxable: z.string().optional(), cgstAmount: z.string().optional(), sgstAmount: z.string().optional(),
+  igstAmount: z.string().optional(), netTotal: z.string().optional(),
+});
+async function validateThirdPartyPurchase(company: "SP_ARUL_BAALAJI_SILKS" | "SRI_LAXMI_TRADERS", values: Record<string, string>, exceptId?: string, requireBillNo = false) {
+  const mode = values.mode;
+  if (mode !== "GST" && mode !== "NON_GST") throw validationError([{ field: "mode", message: "Choose GST or non-GST purchase." }]);
+  if (!values.partyId || (requireBillNo && !values.billNo?.trim())) throw validationError([{ field: "partyId", message: "Third party and bill number are required." }]);
+  if (mode === "GST" && !values.invoiceNo?.trim()) throw validationError([{ field: "invoiceNo", message: "Invoice number is required for GST purchases." }]);
+  const billNo = values.billNo?.trim() ?? "";
+  const invoiceNo = values.invoiceNo?.trim() ?? "";
+  let rawLines: unknown;
+  try { rawLines = JSON.parse(values.lines ?? ""); } catch { throw validationError([{ field: "lines", message: "Purchase item rows are invalid." }]); }
+  const parsed = z.array(thirdPartyLineSchema).min(1).max(40).safeParse(rawLines);
+  if (!parsed.success) throw validationError([{ field: "lines", message: "Add valid item rows with SI code, item, price and quantity." }]);
+  const existing = await prisma.businessRecord.findMany({ where: { company, kind: "THIRD_PARTY_PURCHASE", ...(exceptId ? { NOT: { uuid: exceptId } } : {}) }, select: { values: true } });
+  if (billNo && existing.some((row) => { const prior = recordValues(row.values); return prior.mode === mode && prior.billNo?.trim().toLowerCase() === billNo.toLowerCase(); })) {
+    throw validationError([{ field: "billNo", message: "This bill number is already recorded for this purchase type." }]);
+  }
+  if (mode === "GST" && existing.some((row) => { const prior = recordValues(row.values); return prior.mode === mode && prior.invoiceNo?.trim().toLowerCase() === invoiceNo.toLowerCase(); })) {
+    throw validationError([{ field: "invoiceNo", message: "This GST invoice number is already recorded." }]);
+  }
+  const party = await prisma.masterRecord.findFirst({ where: { uuid: values.partyId, kind: "THIRD_PARTY" } });
+  if (!party) throw validationError([{ field: "partyId", message: "Selected third party was not found." }]);
+  const partyValues = recordValues(party.values);
+  const companyProfile = await prisma.companyInvoiceProfile.findUnique({ where: { company } });
+  const companyValues = recordValues(companyProfile?.values);
+  const companyStateCode = companyValues.stateCode || companyValues.gstin?.slice(0, 2) || "";
+  const partyStateCode = partyValues.stateCode || partyValues.gstin?.slice(0, 2) || "";
+  if (mode === "GST" && !companyStateCode) throw validationError([{ field: "company", message: "Set the company GSTIN or state code in Invoice Settings before recording a GST purchase." }]);
+  if (mode === "GST" && !partyStateCode) throw validationError([{ field: "partyId", message: "The selected third party needs a GSTIN or state code for a GST purchase." }]);
+  const lines = parsed.data.map((line) => {
+    if (amount(line.price) <= 0 || amount(line.qty) <= 0 || amount(line.discount) > amount(line.price) * amount(line.qty)) {
+      throw validationError([{ field: "lines", message: "Price and quantity must be positive, and discount cannot exceed the line amount." }]);
+    }
+    const taxable = Math.max(0, amount(line.price) * amount(line.qty) - amount(line.discount));
+    const tax = mode === "GST" ? taxable * amount(line.gstRate) / 100 : 0;
+    const intra = mode === "GST" && !!partyStateCode && !!companyStateCode && partyStateCode === companyStateCode;
+    return { ...line, taxable: money(taxable), cgstAmount: money(intra ? tax / 2 : 0), sgstAmount: money(intra ? tax / 2 : 0), igstAmount: money(mode === "GST" && !intra ? tax : 0), netTotal: money(taxable + tax) };
+  });
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index]!;
+    if (!z.uuid().safeParse(line.itemId).success) throw validationError([{ field: `lines.${index}.itemId`, message: "Choose an item from the Purchase Item Master." }]);
+    const item = await prisma.masterRecord.findFirst({ where: { uuid: line.itemId, kind: "PURCHASE_ITEM" } });
+    if (!item) throw validationError([{ field: `lines.${index}.itemId`, message: "Selected purchase item was not found." }]);
+    const itemValues = recordValues(item.values);
+    line.item = itemValues.name ?? line.item;
+    line.hsn = itemValues.hsn ?? line.hsn;
+    line.gstRate = itemValues.gstRate ?? line.gstRate;
+    line.brandId = itemValues.brandId ?? line.brandId;
+    if (line.brandId) {
+      if (!z.uuid().safeParse(line.brandId).success) throw validationError([{ field: `lines.${index}.brandId`, message: "Select a valid brand." }]);
+      const brand = await prisma.masterRecord.findFirst({ where: { uuid: line.brandId, kind: "BRAND" } });
+      if (!brand) throw validationError([{ field: `lines.${index}.brandId`, message: "Selected brand was not found." }]);
+      line.brand = recordValues(brand.values).name ?? line.brand;
+    }
+    if (amount(line.price) <= 0 || amount(line.qty) <= 0 || amount(line.discount) > amount(line.price) * amount(line.qty)) throw validationError([{ field: `lines.${index}`, message: "Price and quantity must be positive, and discount cannot exceed the line amount." }]);
+    const taxable = Math.max(0, amount(line.price) * amount(line.qty) - amount(line.discount));
+    const tax = mode === "GST" ? taxable * amount(line.gstRate) / 100 : 0;
+    const partyStateCode = partyValues.stateCode || partyValues.gstin?.slice(0, 2) || "";
+    const intra = mode === "GST" && !!partyStateCode && !!companyStateCode && partyStateCode === companyStateCode;
+    line.taxable = money(taxable); line.cgstAmount = money(intra ? tax / 2 : 0); line.sgstAmount = money(intra ? tax / 2 : 0); line.igstAmount = money(mode === "GST" && !intra ? tax : 0); line.netTotal = money(taxable + tax);
+  }
+  const total = lines.reduce((sum, line) => sum + amount(line.netTotal), 0);
+  return { ...values, partyName: partyValues.name ?? values.partyName ?? "", partyGstin: partyValues.gstin ?? "", partyStateCode: partyValues.stateCode ?? partyValues.gstin?.slice(0, 2) ?? "", total: money(total), lines: JSON.stringify(lines) };
+}
+function thirdPartyBillSequence(company: "SP_ARUL_BAALAJI_SILKS" | "SRI_LAXMI_TRADERS") {
+  return company === "SP_ARUL_BAALAJI_SILKS" ? "THIRD_PARTY_BILL_SP_ARUL_BAALAJI" as const : "THIRD_PARTY_BILL_SRI_LAXMI" as const;
+}
+async function allocateThirdPartyPurchaseNumbers(company: "SP_ARUL_BAALAJI_SILKS" | "SRI_LAXMI_TRADERS", values: Record<string, string>, actor: string) {
+  const lines = JSON.parse(values.lines ?? "[]") as Array<Record<string, unknown>>;
+  const numbers = await prisma.$transaction(async (tx) => {
+    const bill = await allocateSequence(tx, thirdPartyBillSequence(company), actor);
+    const siStart = await allocateSequenceRange(tx, "THIRD_PARTY_SI", lines.length, actor);
+    return { bill, siStart };
+  });
+  const billNo = `TPB-${String(numbers.bill).padStart(6, "0")}`;
+  return { ...values, billNo, lines: JSON.stringify(lines.map((line, index) => ({ ...line, siCode: `TPSI-${String(numbers.siStart + index).padStart(6, "0")}`, refCode: line.refCode || `${billNo}-${String(index + 1).padStart(2, "0")}` }))) };
+}
+async function allocateMissingThirdPartyLineNumbers(values: Record<string, string>, actor: string) {
+  const lines = JSON.parse(values.lines ?? "[]") as Array<Record<string, unknown>>;
+  const missing = lines.flatMap((line, index) => line.siCode ? [] : [index]);
+  if (!missing.length) return values;
+  const siStart = await prisma.$transaction((tx) => allocateSequenceRange(tx, "THIRD_PARTY_SI", missing.length, actor));
+  let next = siStart;
+  const billNo = values.billNo || "TPB";
+  return { ...values, lines: JSON.stringify(lines.map((line, index) => missing.includes(index) ? { ...line, siCode: `TPSI-${String(next++).padStart(6, "0")}`, refCode: line.refCode || `${billNo}-${String(index + 1).padStart(2, "0")}` } : line)) };
+}
 async function validateSale(values: Record<string, string>, exceptId?: string) {
   const sareeCode = values.sareeCode?.trim() ?? "";
   if (!/^\d{4}$/.test(sareeCode)) throw validationError([{ field: "sareeCode", message: "Select a valid four-digit Saree Code." }]);
@@ -71,11 +173,35 @@ businessRecordsRouter.get("/:company/:returnKind/purchase-lookup", async (req, r
   if (!invoiceNo) throw validationError([{ field: "invoiceNo", message: "Enter the original Invoice Number." }]);
   const purchaseKind = returnKind === "raw-material-purchase-return" ? "RAW_MATERIAL_PURCHASE" : "THIRD_PARTY_PURCHASE";
   const purchases = await prisma.businessRecord.findMany({ where: { company, kind: purchaseKind }, orderBy: { recordDate: "desc" } });
-  res.json({ data: purchases.filter((record) => { const values = recordValues(record.values); return values.returned !== "true" && (values.billNo ?? "").toLowerCase() === invoiceNo.toLowerCase(); }).map(serialize) });
+  res.json({ data: purchases.filter((record) => { const values = recordValues(record.values); const lines = (() => { try { return JSON.parse(values.lines ?? "[]") as unknown[]; } catch { return []; } })(); const allReturned = lines.length > 0 && returnedLineIndexes(values).length >= lines.length; const matchesInvoice = (values.billNo ?? "").toLowerCase() === invoiceNo.toLowerCase() || (returnKind === "third-party-purchase-return" && (values.invoiceNo ?? "").toLowerCase() === invoiceNo.toLowerCase()); return !allReturned && values.returned !== "true" && matchesInvoice; }).map(serialize) });
+});
+
+businessRecordsRouter.post("/:company/third-party-purchase-return/lines", async (req, res) => {
+  const company = companyMap[companySchema.parse(req.params.company ?? "")];
+  const input = thirdPartyReturnLinesSchema.parse(req.body);
+  if (new Set(input.lineIndexes).size !== input.lineIndexes.length) throw validationError([{ field: "lineIndexes", message: "Select each purchase item only once." }]);
+  const actor = getActorId(req);
+  const result = await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${input.purchaseId}))`;
+    const purchase = await tx.businessRecord.findFirst({ where: { uuid: input.purchaseId, company, kind: "THIRD_PARTY_PURCHASE" } });
+    if (!purchase) throw validationError([{ field: "purchaseId", message: "Third-party purchase was not found." }]);
+    const values = recordValues(purchase.values);
+    const purchaseLines = (() => { try { const parsed = JSON.parse(values.lines ?? "[]"); return Array.isArray(parsed) ? parsed as Array<Record<string, unknown>> : []; } catch { return []; } })();
+    const alreadyReturned = new Set(returnedLineIndexes(values));
+    if (input.lineIndexes.some((index) => index >= purchaseLines.length || alreadyReturned.has(index))) throw validationError([{ field: "lineIndexes", message: "One or more selected item lines are not available for return." }]);
+    const newlyReturned = [...alreadyReturned, ...input.lineIndexes];
+    const isComplete = purchaseLines.length > 0 && newlyReturned.length >= purchaseLines.length;
+    await tx.businessRecord.update({ where: { uuid: purchase.uuid }, data: { values: { ...values, returnedLineIndexes: JSON.stringify(newlyReturned), returned: isComplete ? "true" : "false" }, rowUpdatedUserId: actor } });
+    const returnedLines = input.lineIndexes.map((index) => ({ ...purchaseLines[index]!, originalLineIndex: String(index) }));
+    const returnTotal = input.lineIndexes.reduce((sum, index) => sum + amount(String(purchaseLines[index]?.netTotal ?? "0")), 0);
+    return tx.businessRecord.create({ data: { company, kind: "THIRD_PARTY_PURCHASE_RETURN", recordDate: new Date(), values: { ...values, originalPurchaseId: purchase.uuid, returnedLines: JSON.stringify(returnedLines), returnTotal: money(returnTotal), returnReason: input.reason, returnedItemCount: String(input.lineIndexes.length) }, rowCreatedUserId: actor, rowUpdatedUserId: actor } });
+  });
+  res.status(201).json({ data: serialize(result) });
 });
 
 businessRecordsRouter.post("/:company/:returnKind/purchase-return", async (req, res) => {
   const company = companyMap[companySchema.parse(req.params.company ?? "")]; const returnKindKey = purchaseReturnKindSchema.parse(req.params.returnKind ?? ""); const input = purchaseReturnSchema.parse(req.body); const actor = getActorId(req);
+  if (returnKindKey === "third-party-purchase-return") throw validationError([{ field: "kind", message: "Third-party returns must select and return purchase item lines." }]);
   const purchaseKind = returnKindKey === "raw-material-purchase-return" ? "RAW_MATERIAL_PURCHASE" : "THIRD_PARTY_PURCHASE"; const returnKind = returnKindKey === "raw-material-purchase-return" ? "RAW_MATERIAL_PURCHASE_RETURN" : "THIRD_PARTY_PURCHASE_RETURN";
   const purchases = await prisma.businessRecord.findMany({ where: { uuid: { in: input.purchaseRecordIds }, company, kind: purchaseKind } });
   if (purchases.length !== input.purchaseRecordIds.length || purchases.some((record) => recordValues(record.values).returned === "true")) throw validationError([{ field: "purchaseRecordIds", message: "One or more purchase items are unavailable for return." }]);
@@ -121,6 +247,25 @@ businessRecordsRouter.post("/:company/payment-entry", async (req, res) => {
   const payments = await prisma.businessRecord.findMany({ where: { company, kind: "PAYMENT_ENTRY" } }); const paid = payments.filter((record) => recordValues(record.values).invoiceNo === input.invoiceNo).reduce((sum, record) => sum + amount(recordValues(record.values).amount), 0); const paymentAmount = amount(input.amount);
   if (paymentAmount <= 0 || paymentAmount > invoiceTotal - paid + .001) throw validationError([{ field: "amount", message: `Payment cannot exceed the invoice outstanding amount of ${money(Math.max(0, invoiceTotal - paid))}.` }]);
    const record = await prisma.businessRecord.create({ data: { company, kind: "PAYMENT_ENTRY", recordDate: new Date(`${input.date}T00:00:00Z`), values: { invoiceNo: input.invoiceNo, customerName, amount: money(paymentAmount), mode: input.mode, notes: input.notes }, rowCreatedUserId: actor, rowUpdatedUserId: actor } }); res.status(201).json({ data: serialize(record) });
+});
+
+businessRecordsRouter.post("/:company/third-party-payment", async (req, res) => {
+  const company = companyMap[companySchema.parse(req.params.company ?? "")];
+  const input = thirdPartyPaymentSchema.parse(req.body);
+  const actor = getActorId(req);
+  const record = await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${input.purchaseId}))`;
+    const purchase = await tx.businessRecord.findFirst({ where: { uuid: input.purchaseId, company, kind: "THIRD_PARTY_PURCHASE" } });
+    if (!purchase) throw validationError([{ field: "purchaseId", message: "Third-party purchase was not found." }]);
+    const purchaseValues = recordValues(purchase.values);
+    const existingPayments = await tx.businessRecord.findMany({ where: { company, kind: "THIRD_PARTY_PAYMENT" }, select: { values: true } });
+    const paid = existingPayments.filter((row) => recordValues(row.values).purchaseId === input.purchaseId).reduce((sum, row) => sum + amount(recordValues(row.values).amount), 0);
+    const outstanding = Math.max(0, purchaseNetTotal(purchaseValues) - paid);
+    const paymentAmount = amount(input.amount);
+    if (paymentAmount <= 0 || paymentAmount > outstanding + .001) throw validationError([{ field: "amount", message: `Payment cannot exceed the purchase outstanding amount of ${money(outstanding)}.` }]);
+    return tx.businessRecord.create({ data: { company, kind: "THIRD_PARTY_PAYMENT", recordDate: new Date(`${input.date}T00:00:00Z`), values: { purchaseId: input.purchaseId, partyId: purchaseValues.partyId ?? "", partyName: purchaseValues.partyName ?? "", billNo: purchaseValues.billNo ?? "", invoiceNo: purchaseValues.invoiceNo ?? "", amount: money(paymentAmount), mode: input.mode, notes: input.notes }, rowCreatedUserId: actor, rowUpdatedUserId: actor } });
+  });
+  res.status(201).json({ data: serialize(record) });
 });
 
 businessRecordsRouter.post("/:company/customer-payment-entry", async (req, res) => {
@@ -204,22 +349,34 @@ businessRecordsRouter.get("/:company/:kind", async (req, res) => {
 
 businessRecordsRouter.post("/:company/:kind", async (req, res) => {
   const { company, kind } = scope(req.params);
-  if (kind === "PAYMENT_ENTRY") throw validationError([{ field: "kind", message: "Payments must be recorded through Payment Entry against an invoice." }]);
+  if (kind === "PAYMENT_ENTRY" || kind === "THIRD_PARTY_PAYMENT") throw validationError([{ field: "kind", message: "Payments must be recorded through their payment-entry workflow." }]);
   const input = inputSchema.parse(req.body);
   if (kind === "SALES_ENTRY") await validateSale(input.values);
   const actor = getActorId(req);
-  const record = await prisma.businessRecord.create({ data: { company, kind, recordDate: new Date(`${input.date}T00:00:00Z`), values: input.values, rowCreatedUserId: actor, rowUpdatedUserId: actor } });
+  let values = kind === "THIRD_PARTY_PURCHASE" ? await validateThirdPartyPurchase(company, input.values) : input.values;
+  if (kind === "THIRD_PARTY_PURCHASE") values = await allocateThirdPartyPurchaseNumbers(company, values, actor);
+  const record = await prisma.businessRecord.create({ data: { company, kind, recordDate: new Date(`${input.date}T00:00:00Z`), values, rowCreatedUserId: actor, rowUpdatedUserId: actor } });
   res.status(201).json({ data: serialize(record) });
 });
 
 businessRecordsRouter.patch("/:company/:kind/:id", async (req, res) => {
   const { company, kind } = scope(req.params);
-  if (kind === "SALES_ENTRY") throw validationError([{ field: "kind", message: "Saved sales entries cannot be edited. Use Sales Entry Return for a return." }]);
+  if (kind === "SALES_ENTRY" || kind === "PAYMENT_ENTRY" || kind === "THIRD_PARTY_PAYMENT") throw validationError([{ field: "kind", message: "This saved record cannot be edited." }]);
   const input = inputSchema.parse(req.body);
+  if (kind === "THIRD_PARTY_PURCHASE") {
+    const [payments, source] = await Promise.all([
+      prisma.businessRecord.findMany({ where: { company, kind: "THIRD_PARTY_PAYMENT" } }),
+      prisma.businessRecord.findFirst({ where: { uuid: req.params.id ?? "", company, kind } }),
+    ]);
+    if (source && (recordValues(source.values).returned === "true" || returnedLineIndexes(recordValues(source.values)).length > 0)) throw validationError([{ field: "id", message: "A purchase with a recorded return cannot be edited." }]);
+    if (source && payments.some((row) => recordValues(row.values).purchaseId === source.uuid)) throw validationError([{ field: "id", message: "A purchase with recorded payments cannot be edited." }]);
+  }
+  let values = kind === "THIRD_PARTY_PURCHASE" ? await validateThirdPartyPurchase(company, input.values, req.params.id ?? "", true) : input.values;
+  if (kind === "THIRD_PARTY_PURCHASE") values = await allocateMissingThirdPartyLineNumbers(values, getActorId(req));
   const actor = getActorId(req);
   const result = await prisma.businessRecord.updateMany({
     where: { uuid: req.params.id ?? "", company, kind },
-    data: { recordDate: new Date(`${input.date}T00:00:00Z`), values: input.values, rowUpdatedUserId: actor },
+    data: { recordDate: new Date(`${input.date}T00:00:00Z`), values, rowUpdatedUserId: actor },
   });
   if (!result.count) throw notFound("Business record not found.");
   const record = await prisma.businessRecord.findUniqueOrThrow({ where: { uuid: req.params.id ?? "" } });
@@ -228,7 +385,13 @@ businessRecordsRouter.patch("/:company/:kind/:id", async (req, res) => {
 
 businessRecordsRouter.delete("/:company/:kind/:id", async (req, res) => {
   const { company, kind } = scope(req.params);
-  if (kind === "SALES_ENTRY") throw validationError([{ field: "kind", message: "Saved sales entries cannot be deleted. Use Sales Entry Return for a return." }]);
+  if (kind === "SALES_ENTRY" || kind === "PAYMENT_ENTRY" || kind === "THIRD_PARTY_PAYMENT") throw validationError([{ field: "kind", message: "This saved record cannot be deleted." }]);
+  if (kind === "THIRD_PARTY_PURCHASE") {
+    const record = await prisma.businessRecord.findFirst({ where: { uuid: req.params.id ?? "", company, kind } });
+    if (record && (recordValues(record.values).returned === "true" || returnedLineIndexes(recordValues(record.values)).length > 0)) throw validationError([{ field: "id", message: "This purchase has a recorded return and cannot be deleted." }]);
+    const payments = await prisma.businessRecord.findMany({ where: { company, kind: "THIRD_PARTY_PAYMENT" } });
+    if (payments.some((row) => recordValues(row.values).purchaseId === req.params.id)) throw validationError([{ field: "id", message: "This purchase has recorded payments and cannot be deleted." }]);
+  }
   const deleted = await prisma.businessRecord.deleteMany({ where: { uuid: req.params.id ?? "", company, kind } });
   if (!deleted.count) throw notFound("Business record not found.");
   res.status(204).end();

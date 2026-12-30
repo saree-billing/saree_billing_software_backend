@@ -36,6 +36,8 @@ enum MasterKind {
   SUPPLIER
   THIRD_PARTY
   FINANCIAL_YEAR
+  BRAND
+  PURCHASE_ITEM
 }
 
 enum BusinessUnit {
@@ -52,6 +54,7 @@ enum BusinessRecordKind {
   SALES_ENTRY
   RETURN_CREDIT_DEBIT_NOTE
   PAYMENT_ENTRY
+  THIRD_PARTY_PAYMENT
   STOCK_BARCODE
 }
 
