@@ -19,8 +19,8 @@ const posSaleSchema = z.object({
 const returnSchema = z.object({ saleRecordIds: z.array(z.uuid()).min(1).max(100), reason: z.string().trim().max(1000).optional().default("") });
 const purchaseReturnSchema = z.object({ purchaseRecordIds: z.array(z.uuid()).min(1).max(100), reason: z.string().trim().max(1000).optional().default("") });
 const purchaseReturnKindSchema = z.enum(["raw-material-purchase-return", "third-party-purchase-return"]);
-const paymentSchema = z.object({ invoiceNo: z.string().trim().min(1).max(80), date: z.iso.date(), amount: z.string().regex(/^\d{1,10}(\.\d{1,2})?$/), mode: z.string().trim().min(1).max(80), referenceNo: z.string().trim().max(100).default(""), notes: z.string().trim().max(1000).default("") });
-const customerPaymentSchema = z.object({ customerName: z.string().trim().min(1).max(200), date: z.iso.date(), amount: z.string().regex(/^\d{1,10}(\.\d{1,2})?$/), mode: z.string().trim().min(1).max(80), referenceNo: z.string().trim().max(100).default(""), notes: z.string().trim().max(1000).default("") });
+const paymentSchema = z.object({ invoiceNo: z.string().trim().min(1).max(80), date: z.iso.date(), amount: z.string().regex(/^\d{1,10}(\.\d{1,2})?$/), mode: z.string().trim().min(1).max(80), notes: z.string().trim().max(1000).default("") });
+const customerPaymentSchema = z.object({ customerName: z.string().trim().min(1).max(200), date: z.iso.date(), amount: z.string().regex(/^\d{1,10}(\.\d{1,2})?$/), mode: z.string().trim().min(1).max(80), notes: z.string().trim().max(1000).default("") });
 const SAREE_HSN_CODE = "50072010";
 
 const companyMap = {
@@ -120,7 +120,7 @@ businessRecordsRouter.post("/:company/payment-entry", async (req, res) => {
   const customerName = recordValues(invoiceSales[0]!.values).customerName ?? ""; const invoiceTotal = invoiceSales.reduce((sum, record) => { const v = recordValues(record.values); const base = amount(v.price) * amount(v.qty) * (1 - amount(v.discountPercent) / 100); const hasSplit = v.cgstAmount !== undefined || v.sgstAmount !== undefined || v.igstAmount !== undefined; return sum + base + (hasSplit ? amount(v.cgstAmount) + amount(v.sgstAmount) + amount(v.igstAmount) : base * amount(v.taxPercent) / 100); }, 0);
   const payments = await prisma.businessRecord.findMany({ where: { company, kind: "PAYMENT_ENTRY" } }); const paid = payments.filter((record) => recordValues(record.values).invoiceNo === input.invoiceNo).reduce((sum, record) => sum + amount(recordValues(record.values).amount), 0); const paymentAmount = amount(input.amount);
   if (paymentAmount <= 0 || paymentAmount > invoiceTotal - paid + .001) throw validationError([{ field: "amount", message: `Payment cannot exceed the invoice outstanding amount of ${money(Math.max(0, invoiceTotal - paid))}.` }]);
-  const record = await prisma.businessRecord.create({ data: { company, kind: "PAYMENT_ENTRY", recordDate: new Date(`${input.date}T00:00:00Z`), values: { invoiceNo: input.invoiceNo, customerName, amount: money(paymentAmount), mode: input.mode, referenceNo: input.referenceNo, notes: input.notes }, rowCreatedUserId: actor, rowUpdatedUserId: actor } }); res.status(201).json({ data: serialize(record) });
+   const record = await prisma.businessRecord.create({ data: { company, kind: "PAYMENT_ENTRY", recordDate: new Date(`${input.date}T00:00:00Z`), values: { invoiceNo: input.invoiceNo, customerName, amount: money(paymentAmount), mode: input.mode, notes: input.notes }, rowCreatedUserId: actor, rowUpdatedUserId: actor } }); res.status(201).json({ data: serialize(record) });
 });
 
 businessRecordsRouter.post("/:company/customer-payment-entry", async (req, res) => {
@@ -145,7 +145,7 @@ businessRecordsRouter.post("/:company/customer-payment-entry", async (req, res) 
   }
   if (!customerSales.length) throw validationError([{ field: "customerName", message: "No sales invoices were found for this customer." }]);
   if (!allocations.length) throw validationError([{ field: "amount", message: "This customer has no outstanding invoice balance." }]);
-  const records = await prisma.$transaction((tx) => Promise.all(allocations.map((allocation) => tx.businessRecord.create({ data: { company, kind: "PAYMENT_ENTRY", recordDate: new Date(`${input.date}T00:00:00Z`), values: { invoiceNo: allocation.invoiceNo, customerName: input.customerName.trim(), amount: money(allocation.amount), mode: input.mode, referenceNo: input.referenceNo, notes: input.notes, allocationType: "CUSTOMER_OLDEST_FIRST" }, rowCreatedUserId: actor, rowUpdatedUserId: actor } }))));
+  const records = await prisma.$transaction((tx) => Promise.all(allocations.map((allocation) => tx.businessRecord.create({ data: { company, kind: "PAYMENT_ENTRY", recordDate: new Date(`${input.date}T00:00:00Z`), values: { invoiceNo: allocation.invoiceNo, customerName: input.customerName.trim(), amount: money(allocation.amount), mode: input.mode, notes: input.notes, allocationType: "CUSTOMER_OLDEST_FIRST" }, rowCreatedUserId: actor, rowUpdatedUserId: actor } }))));
   res.status(201).json({ data: { records: records.map(serialize), allocations, unappliedAmount: money(Math.max(0, remaining)) } });
 });
 
