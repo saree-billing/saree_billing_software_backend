@@ -46,7 +46,14 @@ async function validateCatalog(kind: (typeof kinds)[keyof typeof kinds], values:
   }
   const name = values.name?.trim().toLowerCase() ?? "";
   const existing = await prisma.masterRecord.findMany({ where: { kind, ...(exceptId ? { uuid: { not: exceptId } } : {}) }, select: { values: true } });
-  if (existing.some((row) => (row.values as Record<string, unknown>).name?.toString().trim().toLowerCase() === name)) {
+  if (existing.some((row) => {
+    const current = row.values as Record<string, unknown>;
+    if (current.name?.toString().trim().toLowerCase() !== name) return false;
+    if (kind !== "PURCHASE_ITEM") return true;
+    return (current.brandId ?? "") === (values.brandId ?? "")
+      && (current.hsn ?? "") === (values.hsn ?? "")
+      && (current.gstRate ?? "") === (values.gstRate ?? "");
+  })) {
     throw validationError([{ field: "name", message: `A ${kind === "BRAND" ? "brand" : "purchase item"} with this name already exists.` }]);
   }
 }

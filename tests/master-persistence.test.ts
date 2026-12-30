@@ -56,6 +56,17 @@ describe("persistent masters and saree entries", () => {
     expect(fetched.body.data.lines[0].siCode).toMatch(/^\d{4}$/);
     await request(app).delete(`/api/v1/saree-entries/${id}`).set("Cookie", cookie).expect(204);
   });
+  it("allows same-named purchase items when their brand or tax identity differs", async () => {
+    const suffix = userId.slice(0, 8);
+    const brand = await request(app).post("/api/v1/masters/brand").set("Cookie", cookie).send({ values: { name: `Ledger brand ${suffix}` }, advances: [] }).expect(201);
+    createdMasters.push(brand.body.data.id);
+    const item = (hsn: string) => ({ values: { name: `Yellow Touch ${suffix}`, brandId: brand.body.data.id, hsn, gstRate: "5" }, advances: [] });
+    const first = await request(app).post("/api/v1/masters/purchase-item").set("Cookie", cookie).send(item("56050020")).expect(201);
+    createdMasters.push(first.body.data.id);
+    const second = await request(app).post("/api/v1/masters/purchase-item").set("Cookie", cookie).send(item("50072010")).expect(201);
+    createdMasters.push(second.body.data.id);
+    await request(app).post("/api/v1/masters/purchase-item").set("Cookie", cookie).send(item("56050020")).expect(400);
+  });
   it("permits only one active financial year", async () => {
     const existing = await prisma.masterRecord.findFirst({ where: { kind: "FINANCIAL_YEAR", values: { path: ["isActive"], equals: "true" } } });
     if (existing) return; // Do not change an existing test-schema year.
