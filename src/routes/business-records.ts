@@ -23,6 +23,7 @@ const purchaseReturnKindSchema = z.enum(["raw-material-purchase-return", "third-
 const paymentSchema = z.object({ invoiceNo: z.string().trim().min(1).max(80), date: z.iso.date(), amount: z.string().regex(/^\d{1,10}(\.\d{1,2})?$/), mode: z.string().trim().min(1).max(80), notes: z.string().trim().max(1000).default("") });
 const customerPaymentSchema = z.object({ customerName: z.string().trim().min(1).max(200), date: z.iso.date(), amount: z.string().regex(/^\d{1,10}(\.\d{1,2})?$/), mode: z.string().trim().min(1).max(80), notes: z.string().trim().max(1000).default("") });
 const thirdPartyPaymentSchema = z.object({ purchaseId: z.uuid(), date: z.iso.date(), amount: z.string().regex(/^\d{1,10}(\.\d{1,2})?$/), mode: z.string().trim().min(1).max(80), notes: z.string().trim().max(1000).default("") });
+const thirdPartyLedgerQuerySchema = z.object({ partyId: z.uuid(), mode: z.enum(["GST", "NON_GST"]), from: z.iso.date(), to: z.iso.date() });
 const SAREE_HSN_CODE = "50072010";
 
 const companyMap = {
@@ -266,6 +267,74 @@ businessRecordsRouter.post("/:company/third-party-payment", async (req, res) => 
     return tx.businessRecord.create({ data: { company, kind: "THIRD_PARTY_PAYMENT", recordDate: new Date(`${input.date}T00:00:00Z`), values: { purchaseId: input.purchaseId, partyId: purchaseValues.partyId ?? "", partyName: purchaseValues.partyName ?? "", billNo: purchaseValues.billNo ?? "", invoiceNo: purchaseValues.invoiceNo ?? "", amount: money(paymentAmount), mode: input.mode, notes: input.notes }, rowCreatedUserId: actor, rowUpdatedUserId: actor } });
   });
   res.status(201).json({ data: serialize(record) });
+});
+
+businessRecordsRouter.get("/:company/third-party-ledger", async (req, res) => {
+  const companyKey = companySchema.parse(req.params.company ?? "");
+  const company = companyMap[companyKey];
+  const query = thirdPartyLedgerQuerySchema.parse(req.query);
+  if (query.from > query.to) throw validationError([{ field: "from", message: "From date must be on or before To date." }]);
+  const [party, profile, purchases, payments, returns] = await Promise.all([
+    prisma.masterRecord.findFirst({ where: { uuid: query.partyId, kind: "THIRD_PARTY" } }),
+    prisma.companyInvoiceProfile.findUnique({ where: { company } }),
+    prisma.businessRecord.findMany({ where: { company, kind: "THIRD_PARTY_PURCHASE" }, orderBy: [{ recordDate: "asc" }, { rowCreatedTime: "asc" }] }),
+    prisma.businessRecord.findMany({ where: { company, kind: "THIRD_PARTY_PAYMENT" }, orderBy: [{ recordDate: "asc" }, { rowCreatedTime: "asc" }] }),
+    prisma.businessRecord.findMany({ where: { company, kind: "THIRD_PARTY_PURCHASE_RETURN" }, orderBy: [{ recordDate: "asc" }, { rowCreatedTime: "asc" }] }),
+  ]);
+  if (!party) throw notFound("Third party not found.");
+  const partyValues = recordValues(party.values);
+  const profileValues = recordValues(profile?.values);
+  const matchingPurchases = purchases.filter((row) => {
+    const values = recordValues(row.values);
+    return values.partyId === query.partyId && values.mode === query.mode;
+  });
+  const purchasesById = new Map(matchingPurchases.map((row) => [row.uuid, row]));
+  type LedgerRow = { date: string; particulars: string; credit: number; debit: number; createdAt: string; id: string };
+  const ledgerRows: LedgerRow[] = [];
+  for (const purchase of matchingPurchases) {
+    const values = recordValues(purchase.values);
+    ledgerRows.push({ date: purchase.recordDate.toISOString().slice(0, 10), particulars: `Purchase · ${values.billNo || ""}${query.mode === "GST" && values.invoiceNo ? ` / ${values.invoiceNo}` : ""}`.trim(), credit: amount(values.total), debit: 0, createdAt: purchase.rowCreatedTime.toISOString(), id: purchase.uuid });
+  }
+  for (const payment of payments) {
+    const values = recordValues(payment.values);
+    const purchase = purchasesById.get(values.purchaseId ?? "");
+    if (!purchase) continue;
+    ledgerRows.push({ date: payment.recordDate.toISOString().slice(0, 10), particulars: `Payment · ${values.billNo || recordValues(purchase.values).billNo || ""}${values.mode ? ` · ${values.mode}` : ""}`, credit: 0, debit: amount(values.amount), createdAt: payment.rowCreatedTime.toISOString(), id: payment.uuid });
+  }
+  for (const returned of returns) {
+    const values = recordValues(returned.values);
+    const purchase = purchasesById.get(values.originalPurchaseId ?? "");
+    if (!purchase) continue;
+    ledgerRows.push({ date: returned.recordDate.toISOString().slice(0, 10), particulars: `Purchase return · ${values.billNo || recordValues(purchase.values).billNo || ""}`, credit: 0, debit: amount(values.returnTotal), createdAt: returned.rowCreatedTime.toISOString(), id: returned.uuid });
+  }
+  const rawAdvances = Array.isArray(party.advances) ? party.advances : [];
+  for (const [index, value] of rawAdvances.entries()) {
+    if (typeof value !== "object" || value === null) continue;
+    const advance = value as Record<string, unknown>;
+    const date = typeof advance.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(advance.date) ? advance.date : "";
+    const debit = amount(typeof advance.amount === "string" ? advance.amount : undefined);
+    if (!date || debit <= 0) continue;
+    ledgerRows.push({ date, particulars: `Advance${typeof advance.description === "string" && advance.description.trim() ? ` · ${advance.description.trim()}` : ""}`, credit: 0, debit, createdAt: `advance-${String(index).padStart(6, "0")}`, id: `advance-${index}` });
+  }
+  ledgerRows.sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+  const opening = amount(partyValues.openingBalance);
+  let openingBalance = opening;
+  for (const row of ledgerRows) if (row.date < query.from) openingBalance += row.credit - row.debit;
+  let runningBalance = openingBalance;
+  let totalCredit = 0;
+  let totalDebit = 0;
+  const rows = ledgerRows.filter((row) => row.date >= query.from && row.date <= query.to).map((row) => {
+    totalCredit += row.credit;
+    totalDebit += row.debit;
+    runningBalance += row.credit - row.debit;
+    return { id: row.id, date: row.date, particulars: row.particulars, credit: money(row.credit), debit: money(row.debit), closingBalance: money(runningBalance) };
+  });
+  res.json({ data: {
+    company: { name: profileValues.businessName || (companyKey === "sp-arul-baalaji-silks" ? "S P ARULBAALAJI SILK" : "SRI LAXMI TRADERS"), address: profileValues.address || "", mobile: profileValues.mobile || "" },
+    party: { id: party.uuid, name: partyValues.name || "", gstin: partyValues.gstin || "", address: partyValues.address || "" },
+    mode: query.mode, from: query.from, to: query.to, openingBalance: money(openingBalance), rows,
+    totalCredit: money(totalCredit), totalDebit: money(totalDebit), closingBalance: money(runningBalance),
+  } });
 });
 
 businessRecordsRouter.post("/:company/customer-payment-entry", async (req, res) => {

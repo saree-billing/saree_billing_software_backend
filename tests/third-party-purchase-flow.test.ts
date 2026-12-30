@@ -68,5 +68,9 @@ describe("third-party purchase flow", () => {
 
     const ledger = await request(app).get(`/api/v1/business-records/${companyPath}/third-party-payment`).set("Cookie", cookie).expect(200);
     expect(ledger.body.data.some((row: { id: string }) => row.id === payment.body.data.id)).toBe(true);
+
+    const statement = await request(app).get(`/api/v1/business-records/${companyPath}/third-party-ledger`).query({ partyId, mode: "GST", from: "2026-12-01", to: "2026-12-31" }).set("Cookie", cookie).expect(200);
+    expect(statement.body.data).toMatchObject({ openingBalance: "0.00", totalCredit: "157.50", totalDebit: "135.00", closingBalance: "22.50" });
+    expect(statement.body.data.rows).toHaveLength(3);
   });
 });
