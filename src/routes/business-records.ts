@@ -14,7 +14,7 @@ const inputSchema = z.object({
 });
 const posSaleSchema = z.object({
   date: z.iso.date(), customerName: z.string().trim().min(1).max(200), creditDays: z.string().regex(/^\d{1,4}$/),
-  lines: z.array(z.object({ sareeCode: z.string().regex(/^\d{4}$/), price: z.string().regex(/^\d{1,10}(\.\d{1,2})?$/), qty: z.string().regex(/^[1-9]\d{0,8}$/), discountPercent: z.string().regex(/^\d{1,3}(\.\d{1,2})?$/), taxPercent: z.string().regex(/^\d{1,3}(\.\d{1,2})?$/) })).min(1).max(100),
+  lines: z.array(z.object({ sareeCode: z.string().regex(/^\d{4}$/), price: z.string().regex(/^\d{1,10}(\.\d{1,2})?$/), qty: z.string().regex(/^[1-9]\d{0,8}$/), discountPercent: z.string().regex(/^\d{1,3}(\.\d{1,2})?$/), taxPercent: z.string().regex(/^\d{1,3}(\.\d{1,2})?$/), marginPercent: z.string().regex(/^-?\d{1,6}(\.\d{1,2})?$/).optional() })).min(1).max(100),
 });
 const returnSchema = z.object({ saleRecordIds: z.array(z.uuid()).min(1).max(100), reason: z.string().trim().max(1000).optional().default("") });
 const purchaseReturnSchema = z.object({ purchaseRecordIds: z.array(z.uuid()).min(1).max(100), reason: z.string().trim().max(1000).optional().default("") });
@@ -373,7 +373,7 @@ businessRecordsRouter.get("/:company/sales-entry/check/:sareeCode", async (req, 
   companySchema.parse(req.params.company ?? "");
   const sareeCode = req.params.sareeCode ?? "";
   if (!/^\d{4}$/.test(sareeCode)) throw validationError([{ field: "sareeCode", message: "Enter a valid four-digit Saree Code." }]);
-  const entries = await prisma.sareeEntry.findMany({ include: { weaver: { select: { name: true } } } });
+  const entries = await prisma.sareeEntry.findMany({ include: { weaver: { select: { name: true, details: true } } } });
   const entry = entries.find((row) => (row.lines as Array<Record<string, unknown>>).some((line) => line.siCode === sareeCode));
   if (!entry) return res.json({ data: { sareeCode, available: false, reason: "This Saree Code was not found in Saree Entry." } });
   const [sales, returnedIds] = await Promise.all([
@@ -383,7 +383,8 @@ businessRecordsRouter.get("/:company/sales-entry/check/:sareeCode", async (req, 
   const sale = sales.find((row) => recordValues(row.values).sareeCode === sareeCode && !isSaleReturned(row, returnedIds));
   if (sale) return res.json({ data: { sareeCode, available: false, reason: `This saree is already billed under ${sale.company === "SP_ARUL_BAALAJI_SILKS" ? "S P Arul Baalaji Silks" : "Sri Laxmi Traders"}.` } });
   const line = (entry.lines as Array<Record<string, unknown>>).find((row) => row.siCode === sareeCode) ?? {};
-  res.json({ data: { sareeCode, available: true, description: typeof line.description === "string" ? line.description : "", qty: typeof line.qty === "string" ? line.qty : "1", weaverName: entry.weaver.name } });
+  const basePrice = Number((entry.weaver.details as Record<string, unknown>).basePrice ?? 0) || 0;
+  res.json({ data: { sareeCode, available: true, description: typeof line.description === "string" ? line.description : "", qty: typeof line.qty === "string" ? line.qty : "1", weaverName: entry.weaver.name, basePrice: basePrice > 0 ? basePrice.toFixed(2) : "" } });
 });
 
 businessRecordsRouter.post("/:company/sales-entry/pos", async (req, res) => {
@@ -400,7 +401,7 @@ businessRecordsRouter.post("/:company/sales-entry/pos", async (req, res) => {
   const taxType = customerStateCode === sellerStateCode ? "INTRA" : "INTER";
   const records = await prisma.$transaction(async (tx) => {
     const invoiceNo = String(await allocateSequence(tx, salesInvoiceKey(companyKey), actor)).padStart(2, "0");
-    return Promise.all(input.lines.map((line) => { const taxable = amount(line.price) * amount(line.qty) * (1 - amount(line.discountPercent) / 100); const cgstAmount = taxType === "INTRA" ? taxable * .025 : 0; const sgstAmount = taxType === "INTRA" ? taxable * .025 : 0; const igstAmount = taxType === "INTER" ? taxable * .05 : 0; return tx.businessRecord.create({ data: { company, kind: "SALES_ENTRY", recordDate: new Date(`${input.date}T00:00:00Z`), values: { customerName: input.customerName, invoiceNo, creditDays: input.creditDays, sareeCode: line.sareeCode, hsnCode: SAREE_HSN_CODE, price: line.price, qty: line.qty, discountPercent: line.discountPercent, taxPercent: "5", taxType, customerStateCode, sellerStateCode, cgstRate: taxType === "INTRA" ? "2.5" : "0", sgstRate: taxType === "INTRA" ? "2.5" : "0", igstRate: taxType === "INTER" ? "5" : "0", cgstAmount: money(cgstAmount), sgstAmount: money(sgstAmount), igstAmount: money(igstAmount) }, rowCreatedUserId: actor, rowUpdatedUserId: actor } }); }));
+    return Promise.all(input.lines.map((line) => { const taxable = amount(line.price) * amount(line.qty) * (1 - amount(line.discountPercent) / 100); const cgstAmount = taxType === "INTRA" ? taxable * .025 : 0; const sgstAmount = taxType === "INTRA" ? taxable * .025 : 0; const igstAmount = taxType === "INTER" ? taxable * .05 : 0; return tx.businessRecord.create({ data: { company, kind: "SALES_ENTRY", recordDate: new Date(`${input.date}T00:00:00Z`), values: { customerName: input.customerName, invoiceNo, creditDays: input.creditDays, sareeCode: line.sareeCode, hsnCode: SAREE_HSN_CODE, price: line.price, marginPercent: line.marginPercent ?? "", qty: line.qty, discountPercent: line.discountPercent, taxPercent: "5", taxType, customerStateCode, sellerStateCode, cgstRate: taxType === "INTRA" ? "2.5" : "0", sgstRate: taxType === "INTRA" ? "2.5" : "0", igstRate: taxType === "INTER" ? "5" : "0", cgstAmount: money(cgstAmount), sgstAmount: money(sgstAmount), igstAmount: money(igstAmount) }, rowCreatedUserId: actor, rowUpdatedUserId: actor } }); }));
   });
   res.status(201).json({ data: records.map(serialize) });
 });

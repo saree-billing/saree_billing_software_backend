@@ -19,7 +19,7 @@ export const sareeInventoryRouter = Router();
 sareeInventoryRouter.get("/", async (req, res) => {
   const query = querySchema.parse(req.query);
   const [entries, sales, returnedIds] = await Promise.all([
-    prisma.sareeEntry.findMany({ include: { weaver: { select: { name: true } } }, orderBy: { entryDate: "desc" } }),
+    prisma.sareeEntry.findMany({ include: { weaver: { select: { name: true, details: true } } }, orderBy: { entryDate: "desc" } }),
     prisma.businessRecord.findMany({ where: { kind: "SALES_ENTRY" }, orderBy: { recordDate: "desc" } }),
     returnedSaleIds(),
   ]);
@@ -28,7 +28,8 @@ sareeInventoryRouter.get("/", async (req, res) => {
   const rows = entries.flatMap((entry) => (entry.lines as Array<Record<string, unknown>>).map((line) => {
     const sareeCode = typeof line.siCode === "string" ? line.siCode : "";
     const sale = salesByCode.get(sareeCode); const values = sale ? valuesOf(sale.values) : {};
-    return { id: entry.uuid, sareeCode, refCode: typeof line.refCode === "string" ? line.refCode : "1", date: entry.entryDate.toISOString().slice(0, 10), weaverName: entry.weaver.name, description: typeof line.description === "string" ? line.description : "", qty: typeof line.qty === "string" ? line.qty : "1", status: sale ? "SOLD" : "AVAILABLE", sale: sale ? { date: sale.recordDate.toISOString().slice(0, 10), company: companyLabel(sale.company), customerName: values.customerName ?? "", invoiceNo: values.invoiceNo ?? "", price: values.price ?? "" } : null };
+    const basePrice = Number((entry.weaver.details as Record<string, unknown>).basePrice ?? 0) || 0;
+    return { id: entry.uuid, sareeCode, refCode: typeof line.refCode === "string" ? line.refCode : "1", date: entry.entryDate.toISOString().slice(0, 10), weaverName: entry.weaver.name, basePrice: basePrice > 0 ? basePrice.toFixed(2) : "", description: typeof line.description === "string" ? line.description : "", qty: typeof line.qty === "string" ? line.qty : "1", status: sale ? "SOLD" : "AVAILABLE", sale: sale ? { date: sale.recordDate.toISOString().slice(0, 10), company: companyLabel(sale.company), customerName: values.customerName ?? "", invoiceNo: values.invoiceNo ?? "", price: values.price ?? "" } : null };
   })).filter((row) => {
     const haystack = [row.sareeCode, row.weaverName, row.description, row.sale?.customerName, row.sale?.invoiceNo, row.sale?.company].join(" ").toLowerCase();
     const expectedCompany = query.company === "sp-arul-baalaji-silks" ? "S P Arul Baalaji Silks" : query.company === "sri-laxmi-traders" ? "Sri Laxmi Traders" : undefined;

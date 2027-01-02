@@ -7,7 +7,7 @@ import { allocateSequenceRange, formatSareeSiCode } from "../lib/sequences.js";
 import { isSaleReturned, returnedSaleIds } from "../lib/sales-returns.js";
 import { getActorId } from "../middleware/auth.js";
 
-const line = z.object({ id: z.string().max(100), siCode: z.string().max(100), refCode: z.string().max(100), description: z.string().max(500), qty: z.string().regex(/^[1-9]\d{0,8}$/), price: z.string().regex(/^\d{0,10}(\.\d{1,2})?$/).default(""), marginPercent: z.string().regex(/^-?\d{0,6}(\.\d{1,2})?$/).default(""), image: z.object({ name: z.string().max(255), data: z.string().max(700000).regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/) }).nullable() });
+const line = z.object({ id: z.string().max(100), siCode: z.string().max(100), refCode: z.string().max(100), description: z.string().max(500), qty: z.string().regex(/^[1-9]\d{0,8}$/), image: z.object({ name: z.string().max(255), data: z.string().max(700000).regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/) }).nullable() });
 const schema = z.object({ weaverId: z.uuid(), date: z.iso.date(), lines: z.array(line).min(1).max(20) });
 function serialize(row: { uuid: string; weaverId: string; entryDate: Date; lines: unknown; rowCreatedTime: Date; weaver: { name: string } }) {
   const lines = row.lines as Array<{ siCode: string; image: unknown }>;
@@ -60,22 +60,13 @@ sareeEntriesRouter.post("/", async (req, res) => {
   const weaver = await prisma.weaver.findFirst({ where: { uuid: input.weaverId, status: "ACTIVE" } });
   if (!weaver) throw notFound("Active weaver not found.");
   const actor = getActorId(req);
-  const basePrice = Number((weaver.details as Record<string, unknown>).basePrice ?? 0) || 0;
   const entries = await prisma.$transaction(async (tx) => {
     const firstSiCode = await allocateSequenceRange(tx, "SAREE_SI", input.lines.length, actor);
-    const lines = input.lines.map((line, index) => {
-      const enteredPrice = line.price.trim() ? Number(line.price) : 0;
-      const enteredMargin = line.marginPercent.trim() ? Number(line.marginPercent) : 0;
-      const price = line.price.trim() ? enteredPrice : line.marginPercent.trim() && basePrice > 0 ? basePrice * (1 + enteredMargin / 100) : 0;
-      const marginPercent = basePrice > 0 && (line.price.trim() || line.marginPercent.trim()) ? ((price - basePrice) / basePrice) * 100 : 0;
-      return {
-        ...line,
-        price: price > 0 ? price.toFixed(2) : "",
-        marginPercent: basePrice > 0 && (line.price.trim() || line.marginPercent.trim()) ? marginPercent.toFixed(2) : "",
+    const lines = input.lines.map((line, index) => ({
+      ...line,
       siCode: formatSareeSiCode(firstSiCode + index),
       refCode: "1",
-      };
-    });
+    }));
 
     return Promise.all(lines.map((line) => tx.sareeEntry.create({
       data: {
